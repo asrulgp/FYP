@@ -1,0 +1,316 @@
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#EAF5FC">
+
+    <!-- Header -->
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#0866DC"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="S-Helper"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="POLITEKNIK MERSING JOHOR"
+            android:textSize="12sp"
+            android:textColor="#FFFFFF" />
+
+    </LinearLayout>
+
+    <!-- Main content -->
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Timetable"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:textColor="#172B45" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Upload your official PMJ timetable"
+            android:textSize="13sp"
+            android:textColor="#65758B" />
+
+        <!-- Academic Semester Selector -->
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#FFFFFF"
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:layout_width="112dp"
+                android:layout_height="wrap_content"
+                android:text="Academic Semester"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="#172B45" />
+
+            <Spinner
+                android:id="@+id/spinnerSemester"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:spinnerMode="dropdown"
+                android:contentDescription="Select academic semester" />
+
+        </LinearLayout>
+
+        <!-- Upload button -->
+
+        <Button
+            android:id="@+id/btnUpload"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="Upload Timetable"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#0866DC" />
+
+        <!-- File name -->
+
+        <TextView
+            android:id="@+id/tvFileName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="#FFFFFF"
+            android:padding="12dp"
+            android:text="No timetable selected"
+            android:textSize="14sp"
+            android:textColor="#172B45" />
+
+        <!-- Extraction status -->
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Waiting for timetable"
+            android:textSize="12sp"
+            android:textColor="#65758B" />
+
+        <TextView
+            android:id="@+id/tvReviewTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Verify Timetable Information"
+            android:textStyle="bold"
+            android:textSize="18sp"
+            android:textColor="#172B45" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Review and correct your class information"
+            android:textSize="12sp"
+            android:textColor="#65758B" />
+
+        <!-- Existing OCR text area -->
+
+        <EditText
+            android:id="@+id/etExtractedText"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="8dp"
+            android:background="#FFFFFF"
+            android:gravity="top|start"
+            android:hint="Timetable information will appear here"
+            android:inputType="textMultiLine"
+            android:scrollbars="vertical"
+            android:padding="12dp"
+            android:textSize="14sp"
+            android:textColor="#172B45"
+            android:textColorHint="#8291A3"
+            tools:visibility="gone" />
+
+        <!-- Interactive timetable -->
+
+        <LinearLayout
+            android:id="@+id/layoutSchedule"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <!-- Day selection -->
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnMonday"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="2dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="Mon"
+                    android:textSize="12sp"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:backgroundTint="#0866DC" />
+
+                <Button
+                    android:id="@+id/btnTuesday"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="2dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="Tue"
+                    android:textSize="12sp"
+                    android:textAllCaps="false"
+                    android:textColor="#0866DC"
+                    android:backgroundTint="#FFFFFF" />
+
+                <Button
+                    android:id="@+id/btnWednesday"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="2dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="Wed"
+                    android:textSize="12sp"
+                    android:textAllCaps="false"
+                    android:textColor="#0866DC"
+                    android:backgroundTint="#FFFFFF" />
+
+                <Button
+                    android:id="@+id/btnThursday"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="2dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="Thu"
+                    android:textSize="12sp"
+                    android:textAllCaps="false"
+                    android:textColor="#0866DC"
+                    android:backgroundTint="#FFFFFF" />
+
+                <Button
+                    android:id="@+id/btnFriday"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="Fri"
+                    android:textSize="12sp"
+                    android:textAllCaps="false"
+                    android:textColor="#0866DC"
+                    android:backgroundTint="#FFFFFF" />
+
+            </LinearLayout>
+
+            <!-- Selected day -->
+
+            <TextView
+                android:id="@+id/tvSelectedDay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:text="Monday's Classes"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#172B45" />
+
+            <!-- Class list -->
+
+            <ListView
+                android:id="@+id/lvClasses"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:divider="#EAF5FC"
+                android:dividerHeight="8dp"
+                android:background="#EAF5FC" />
+
+            <!-- Add missing class -->
+
+            <Button
+                android:id="@+id/btnAddClass"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="+ Add Missing Class"
+                android:textAllCaps="false"
+                android:textColor="#0866DC"
+                android:backgroundTint="#FFFFFF" />
+
+        </LinearLayout>
+
+        <!-- Confirm timetable -->
+
+        <Button
+            android:id="@+id/btnConfirm"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="Confirm Timetable"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#0866DC"
+            android:enabled="false" />
+
+        <!-- Back to Home -->
+
+        <Button
+            android:id="@+id/btnBack"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Back to Home"
+            android:textAllCaps="false"
+            android:textColor="#0866DC"
+            android:backgroundTint="#FFFFFF" />
+
+    </LinearLayout>
+
+</LinearLayout>
