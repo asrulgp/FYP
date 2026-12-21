@@ -1,0 +1,114 @@
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:background="#FFFFFF"
+    android:padding="12dp"
+    android:gravity="center_vertical">
+
+    <!-- Blue side indicator -->
+
+    <View
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:background="#0866DC" />
+
+    <!-- Class information -->
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+
+        <!-- Subject name -->
+
+        <TextView
+            android:id="@+id/tvSubjectName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#172B45"
+            tools:text="MOBILE APPLICATION DEVELOPMENT" />
+
+        <!-- Course code -->
+
+        <TextView
+            android:id="@+id/tvCourseCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textSize="11sp"
+            android:textColor="#65758B"
+            tools:text="DFP40453" />
+
+        <!-- Teaching hours -->
+
+        <TextView
+            android:id="@+id/tvClassComponent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:background="#EAF2FF"
+            android:textSize="11sp"
+            android:textColor="#35649B"
+            android:visibility="gone"
+            tools:visibility="visible"
+            tools:text="Lecture: 1h • Practical: 3h" />
+
+        <!-- Divider -->
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:background="#EAF5FC" />
+
+        <!-- Class time -->
+
+        <TextView
+            android:id="@+id/tvClassTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#0866DC"
+            tools:text="11:00 AM - 1:00 PM" />
+
+        <!-- Classroom -->
+
+        <TextView
+            android:id="@+id/tvClassroom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textSize="12sp"
+            android:textColor="#65758B"
+            tools:text="Room: BK 2" />
+
+    </LinearLayout>
+
+    <!-- Edit button -->
+
+    <ImageButton
+        android:id="@+id/btnEditClass"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@android:drawable/ic_menu_edit"
+        android:tint="#0866DC"
+        android:padding="10dp"
+        android:contentDescription="Edit Class" />
+
+</LinearLayout>

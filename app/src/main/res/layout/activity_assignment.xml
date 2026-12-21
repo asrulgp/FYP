@@ -1,0 +1,308 @@
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#EAF5FC">
+
+    <!-- Header -->
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#0866DC"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="S-Helper"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="POLITEKNIK MERSING JOHOR"
+            android:textSize="12sp"
+            android:textColor="#FFFFFF" />
+
+    </LinearLayout>
+
+    <!-- Main content -->
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Add Assignment"
+            android:id="@+id/tvAssignmentPageTitle"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="#172B45" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Enter assignment details from CIDOS."
+            android:textSize="12sp"
+            android:textColor="#65758B"
+            android:layout_marginBottom="8dp" />
+
+        <!-- Assignment form -->
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:padding="12dp">
+
+            <!-- Subject -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Subject"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:textColor="#172B45" />
+
+            <Spinner
+                android:id="@+id/spinnerSubject"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:backgroundTint="#0866DC" />
+
+            <!-- Manual subject entry -->
+
+            <EditText
+                android:id="@+id/etManualSubject"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:hint="Enter subject name"
+                android:inputType="textCapWords"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <!-- Course code -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Course Code"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:textColor="#172B45" />
+
+            <EditText
+                android:id="@+id/etCourseCode"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:hint="Automatically filled"
+                android:inputType="textCapCharacters"
+                android:textSize="13sp"
+                android:textColor="#0866DC"
+                android:focusable="false"
+                android:background="#EAF5FC"
+                android:padding="10dp" />
+
+            <!-- Assignment type -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Assignment Type"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:textColor="#172B45" />
+
+            <Spinner
+                android:id="@+id/spinnerAssignmentType"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:backgroundTint="#0866DC" />
+
+            <!-- Assignment title -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Assignment Title"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:textColor="#172B45" />
+
+            <EditText
+                android:id="@+id/etAssignmentTitle"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:hint="e.g. Practical Work 3"
+                android:inputType="textCapSentences"
+                android:textSize="13sp"
+                android:singleLine="true" />
+
+            <!-- Date and time -->
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="8dp">
+
+                <!-- Due date -->
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Due Date"
+                        android:textStyle="bold"
+                        android:textSize="13sp"
+                        android:textColor="#172B45" />
+
+                    <Button
+                        android:id="@+id/btnDueDate"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:text="Select Date"
+                        android:textSize="12sp"
+                        android:textAllCaps="false"
+                        android:textColor="#0866DC"
+                        android:backgroundTint="#EAF5FC" />
+
+                </LinearLayout>
+
+                <!-- Due time -->
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Due Time"
+                        android:textStyle="bold"
+                        android:textSize="13sp"
+                        android:textColor="#172B45" />
+
+                    <Button
+                        android:id="@+id/btnDueTime"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:text="Select Time"
+                        android:textSize="12sp"
+                        android:textAllCaps="false"
+                        android:textColor="#0866DC"
+                        android:backgroundTint="#EAF5FC" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Additional notes -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Additional Notes"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:textColor="#172B45" />
+
+            <EditText
+                android:id="@+id/etAssignmentNotes"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:hint="Optional"
+                android:inputType="textMultiLine"
+                android:gravity="top"
+                android:textSize="13sp"
+                android:padding="8dp"
+                android:background="#EAF5FC" />
+
+            <!-- Reminder -->
+
+            <TextView
+                android:id="@+id/tvReminderInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="10dp"
+                android:background="#E0EDFF"
+                android:padding="12dp"
+                android:text="Reminder: You will be notified  24 hours before submission."
+                android:textColor="#0866DC"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <!-- Save assignment -->
+
+        <Button
+            android:id="@+id/btnSaveAssignment"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="Save Assignment"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#0866DC" />
+
+
+        <!-- Back and Delete buttons -->
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnBack"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="Back to Home"
+                android:textAllCaps="false"
+                android:textColor="#0866DC"
+                android:backgroundTint="#FFFFFF" />
+
+            <Button
+                android:id="@+id/btnDeleteAssignment"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="Delete"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#D32F2F"
+                android:visibility="gone" />
+
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

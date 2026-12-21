@@ -1,0 +1,168 @@
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:background="#FFFFFF"
+    android:padding="12dp">
+
+    <!-- Status colour indicator -->
+
+    <View
+        android:id="@+id/viewAssignmentIndicator"
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:background="#D89024" />
+
+    <!-- Assignment information -->
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+
+        <!-- Assignment title and edit button -->
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/tvAssignmentTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#172B45"
+                tools:text="Practical Work 2" />
+
+            <ImageButton
+                android:id="@+id/btnEditAssignment"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_menu_edit"
+                android:tint="#0866DC"
+                android:contentDescription="Edit Assignment"
+                android:padding="8dp" />
+
+        </LinearLayout>
+
+        <!-- Subject name -->
+
+        <TextView
+            android:id="@+id/tvAssignmentSubject"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textColor="#172B45"
+            tools:text="Python Programming" />
+
+        <!-- Course code -->
+
+        <TextView
+            android:id="@+id/tvAssignmentCourseCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textSize="12sp"
+            android:textColor="#65758B"
+            tools:text="DFK50083" />
+
+        <!-- Assignment type -->
+
+        <TextView
+            android:id="@+id/tvAssignmentType"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textSize="12sp"
+            android:textColor="#65758B"
+            tools:text="Practical Work (PW)" />
+
+        <!-- Divider -->
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:background="#EAF5FC" />
+
+        <!-- Submission deadline -->
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Submission Deadline"
+            android:textSize="11sp"
+            android:textColor="#65758B" />
+
+        <TextView
+            android:id="@+id/tvAssignmentDeadline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#0866DC"
+            tools:text="15 Dec 2026 | 11:59 PM" />
+
+        <!-- Remaining time -->
+
+        <TextView
+            android:id="@+id/tvRemainingTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textSize="12sp"
+            android:textColor="#D89024"
+            tools:text="7 days remaining" />
+
+        <!-- Additional notes -->
+
+        <TextView
+            android:id="@+id/tvAssignmentNotes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textSize="12sp"
+            android:textColor="#65758B"
+            android:visibility="gone" />
+
+        <!-- Reminder information (hidden) -->
+
+        <TextView
+            android:id="@+id/tvAssignmentReminder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+        <!-- Assignment status -->
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Assignment Status"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#172B45" />
+
+        <Spinner
+            android:id="@+id/spinnerTaskStatus"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:backgroundTint="#0866DC" />
+
+    </LinearLayout>
+
+</LinearLayout>
