@@ -8,4 +8,14 @@
     <string name="finance_save_expense">Save expense</string>
     <string name="finance_expense_added">Expense added</string>
     <string name="finance_insufficient_funds">Insufficient balance. Please check your account or record any missing transactions first.</string>
+
+    <!-- Finance Transfer -->
+    <string name="finance_transfer_title">Transfer money</string>
+    <string name="finance_transfer_from">From account</string>
+    <string name="finance_transfer_to">To account</string>
+    <string name="finance_transfer_amount">Transfer amount (RM)</string>
+    <string name="finance_transfer_fee">Transfer fee (optional)</string>
+    <string name="finance_transfer_fee_category">Transfer Fees</string>
+    <string name="finance_transfer_total">Total deduction</string>
+    <string name="finance_transfer_confirm">Confirm transfer</string>
 </resources>

@@ -54,6 +54,8 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
         boolean verified = false;
 
+        // Open transaction history after successful authentication
+        boolean openHistoryAfterUnlock = false;
     }
 
     private FinanceVisit financeVisit;
@@ -73,6 +75,74 @@ public class FinancialManagementActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         WindowCompat.enableEdgeToEdge(getWindow());
         setContentView(R.layout.activity_financial_management);
+
+        // Connect Finance dashboard components
+        View dashboard =
+                findViewById(R.id.financeScrollView);
+
+        View bottomNavigation =
+                findViewById(R.id.financeBottomNavigation);
+
+        View historyPage =
+                findViewById(R.id.financeTransactionHistoryPage);
+
+        android.widget.ScrollView historyScroll =
+                findViewById(R.id.financeHistoryScrollView);
+
+        // Preserve original navigation visibility
+        int originalNavigationVisibility =
+                bottomNavigation.getVisibility();
+
+        // Handle system back button and back gestures
+        androidx.activity.OnBackPressedCallback historyBackCallback =
+                new androidx.activity.OnBackPressedCallback(false) {
+
+                    @Override
+                    public void handleOnBackPressed() {
+
+                        // Disable history back handling
+                        setEnabled(false);
+
+                        // Hide transaction history
+                        historyPage.setVisibility(View.GONE);
+
+                        // Restore Finance dashboard
+                        dashboard.setVisibility(View.VISIBLE);
+
+                        // Restore bottom navigation
+                        bottomNavigation.setVisibility(
+                                originalNavigationVisibility);
+                    }
+                };
+
+        // Register system back callback
+        getOnBackPressedDispatcher().addCallback(
+                this, historyBackCallback);
+
+        // Open transaction history after financial authentication
+        Runnable openTransactionHistory = () -> {
+
+            // Hide dashboard components
+            dashboard.setVisibility(View.GONE);
+            bottomNavigation.setVisibility(View.GONE);
+
+            // Display transaction history page
+            historyPage.setVisibility(View.VISIBLE);
+
+            // Enable history back handling
+            historyBackCallback.setEnabled(true);
+
+            // Refresh transaction information
+            updateRecentTransactions();
+
+            // Return to the top of transaction history
+            historyScroll.scrollTo(0, 0);
+        };
+
+        // Handle transaction history back arrow
+        findViewById(R.id.btnFinanceHistoryBack)
+                .setOnClickListener(v ->
+                        historyBackCallback.handleOnBackPressed());
 
         // Handle My Accounts expansion and collapse
         findViewById(R.id.btnFinanceAccountBar)
@@ -102,15 +172,20 @@ public class FinancialManagementActivity extends AppCompatActivity {
         financeVisit = new androidx.lifecycle.ViewModelProvider(this)
                 .get(FinanceVisit.class);
 
-        // Open Add Expense bottom sheet
         // Open Add Income bottom sheet
         findViewById(R.id.btnFinanceIncome)
                 .setOnClickListener(v -> showIncomeBottomSheet());
 
+        // Open Add Expense bottom sheet
         findViewById(R.id.btnFinanceExpense)
                 .setOnClickListener(v ->
                         showTransactionBottomSheet(
                                 TransactionType.EXPENSE));
+
+        // Open Transfer bottom sheet
+        findViewById(R.id.btnFinanceTransfer)
+                .setOnClickListener(v ->
+                        showTransferBottomSheet());
 
         // Open Add Account bottom sheet
         findViewById(R.id.btnFinanceAddFirstAccount).setOnClickListener(v -> {
@@ -436,23 +511,39 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     public void onAuthenticationSucceeded(
                             BiometricPrompt.AuthenticationResult result) {
 
-                        // Ignore authentication results after Finance has stopped
+                        // Retrieve requested action
+                        boolean shouldOpenHistory =
+                                financeVisit.openHistoryAfterUnlock;
+
+                        // Reset pending action
+                        financeVisit.openHistoryAfterUnlock = false;
+
+                        // Ignore authentication after Finance has stopped
                         if (!getLifecycle().getCurrentState().isAtLeast(
                                 androidx.lifecycle.Lifecycle.State.STARTED)) {
                             return;
                         }
 
-                        // Remember successful authentication for this visit
+                        // Remember authentication for this visit
                         financeVisit.verified = true;
 
-                        // Reveal financial amounts
+                        // Reveal all financial amounts
                         isBalanceVisible = true;
                         updateBalanceVisibility();
+
+                        // Open transaction history when requested
+                        if (shouldOpenHistory) {
+                            openTransactionHistory.run();
+                        }
                     }
 
                     @Override
                     public void onAuthenticationError(
-                            int errorCode, CharSequence errString) {
+                            int errorCode,
+                            CharSequence errString) {
+
+                        // Cancel pending navigation
+                        financeVisit.openHistoryAfterUnlock = false;
 
                         // Keep financial amounts hidden
                         isBalanceVisible = false;
@@ -484,14 +575,31 @@ public class FinancialManagementActivity extends AppCompatActivity {
                         .build();
 
         // Handle balance visibility button
-        btnFinanceVisibility.setOnClickListener(v -> {
+        // Share authentication between visibility and View All
+        View.OnClickListener financeAccessListener = v -> {
 
-            // Toggle visibility if already authenticated
+            // Identify requested action
+            boolean wantsHistory =
+                    v.getId() == R.id.btnFinanceViewAll;
+
+            // Reuse authentication during the current Finance visit
             if (financeVisit.verified) {
 
-                isBalanceVisible = !isBalanceVisible;
+                if (wantsHistory) {
 
-                updateBalanceVisibility();
+                    // Reveal all financial amounts
+                    isBalanceVisible = true;
+                    updateBalanceVisibility();
+
+                    // Open transaction history directly
+                    openTransactionHistory.run();
+
+                } else {
+
+                    // Toggle financial amount visibility
+                    isBalanceVisible = !isBalanceVisible;
+                    updateBalanceVisibility();
+                }
 
                 return;
             }
@@ -500,22 +608,37 @@ public class FinancialManagementActivity extends AppCompatActivity {
             BiometricManager biometricManager =
                     BiometricManager.from(this);
 
-            int status = biometricManager.canAuthenticate(allowedMethods);
+            int status =
+                    biometricManager.canAuthenticate(allowedMethods);
 
             if (status == BiometricManager.BIOMETRIC_SUCCESS) {
 
-                // Request authentication before revealing amounts
+                // Remember whether to open transaction history
+                financeVisit.openHistoryAfterUnlock = wantsHistory;
+
+                // Request authentication
                 financePrompt.authenticate(financePromptInfo);
 
             } else {
 
-                android.widget.Toast.makeText(
+                // Clear pending navigation
+                financeVisit.openHistoryAfterUnlock = false;
+
+                Toast.makeText(
                         this,
                         "Authentication unavailable. Please check your screen lock settings.",
-                        android.widget.Toast.LENGTH_LONG
+                        Toast.LENGTH_LONG
                 ).show();
             }
-        });
+        };
+
+        // Connect balance visibility button
+        btnFinanceVisibility.setOnClickListener(
+                financeAccessListener);
+
+        // Connect View All button
+        findViewById(R.id.btnFinanceViewAll)
+                .setOnClickListener(financeAccessListener);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -818,11 +941,72 @@ public class FinancialManagementActivity extends AppCompatActivity {
         bar.setVisibility(View.VISIBLE);
     }
 
-    // Display Add Income bottom sheet
+    // Represent an individual financial transaction
+    private static final class FinanceTransaction {
+
+        final TransactionType type;
+        final String accountKey;
+        final String category;
+        final long amountSen;
+        final long timestampMillis;
+        final String notes;
+
+        // Additional transfer information
+        final String destinationAccountKey;
+        final long transferFeeSen;
+
+        // Initialize income and expense transactions
+        FinanceTransaction(
+                TransactionType type,
+                String accountKey,
+                String category,
+                long amountSen,
+                long timestampMillis,
+                String notes) {
+
+            this(
+                    type,
+                    accountKey,
+                    category,
+                    amountSen,
+                    timestampMillis,
+                    notes,
+                    null,
+                    0L
+            );
+        }
+
+        // Initialize transaction with transfer information
+        FinanceTransaction(
+                TransactionType type,
+                String accountKey,
+                String category,
+                long amountSen,
+                long timestampMillis,
+                String notes,
+                String destinationAccountKey,
+                long transferFeeSen) {
+
+            this.type = type;
+            this.accountKey = accountKey;
+            this.category = category;
+            this.amountSen = amountSen;
+            this.timestampMillis = timestampMillis;
+            this.notes = notes;
+            this.destinationAccountKey = destinationAccountKey;
+            this.transferFeeSen = transferFeeSen;
+        }
+    }
+
+    // Store transaction history temporarily in memory
+    private final java.util.List<FinanceTransaction>
+            transactionHistory = new java.util.ArrayList<>();
+
     // Define supported transaction types
     private enum TransactionType {
         INCOME,
-        EXPENSE
+        EXPENSE,
+        TRANSFER
     }
 
     // Display Add Income bottom sheet
@@ -1108,7 +1292,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
             saveTransactionButton.setText(
                     R.string.finance_save_expense);
 
-            // Apply expense button colour
+            // Apply expense button color
             saveTransactionButton.setBackgroundTintList(
                     ContextCompat.getColorStateList(
                             this,
@@ -1320,6 +1504,28 @@ public class FinancialManagementActivity extends AppCompatActivity {
                             incomeSen, amountSen);
                 }
 
+                // Retrieve optional transaction notes
+                EditText transactionNotes =
+                        dialog.findViewById(
+                                R.id.etFinanceTransactionNotes);
+
+                // Create a transaction record
+                FinanceTransaction transaction =
+                        new FinanceTransaction(
+                                type,
+                                key,
+                                transactionCategoryName.getText()
+                                        .toString(),
+                                amountSen,
+                                selectedDateTime.getTimeInMillis(),
+                                transactionNotes.getText()
+                                        .toString()
+                                        .trim()
+                        );
+
+                // Store the transaction in memory
+                transactionHistory.add(transaction);
+
             } catch (NumberFormatException |
                      ArithmeticException e) {
 
@@ -1447,11 +1653,897 @@ public class FinancialManagementActivity extends AppCompatActivity {
         }
     }
 
-    // Update financial amount visibility
-    private void updateBalanceVisibility() {
+    // Display financial transaction records
+    private void displayFinanceTransactions(
+            android.widget.LinearLayout container,
+            int limit) {
+
+        // Clear previous rows to prevent duplication
+        container.removeAllViews();
+
+        // Create a copy of transaction history
+        List<FinanceTransaction> sortedTransactions =
+                new java.util.ArrayList<>(transactionHistory);
+
+        // Prioritize recently recorded transactions
+        java.util.Collections.reverse(sortedTransactions);
+
+        // Sort transactions by date and time, newest first
+        java.util.Collections.sort(
+                sortedTransactions,
+                (a, b) -> Long.compare(
+                        b.timestampMillis,
+                        a.timestampMillis)
+        );
+
+        // Configure transaction date format
+        java.text.SimpleDateFormat dateFormat =
+                new java.text.SimpleDateFormat(
+                        "dd MMM",
+                        Locale.ENGLISH
+                );
+
+        // Follow user's device time format
+        java.text.DateFormat timeFormat =
+                android.text.format.DateFormat.getTimeFormat(this);
+
+        // Determine number of transactions to display
+        int count = Math.min(limit, sortedTransactions.size());
+
+        // Generate transaction rows
+        for (int i = 0; i < count; i++) {
+
+            FinanceTransaction transaction =
+                    sortedTransactions.get(i);
+
+            // Inflate transaction row layout
+            View row = getLayoutInflater().inflate(
+                    R.layout.item_finance_transaction,
+                    container,
+                    false
+            );
+
+            // Connect transaction row components
+            android.widget.ImageView icon =
+                    row.findViewById(R.id.ivFinanceHistoryIcon);
+
+            TextView category =
+                    row.findViewById(R.id.tvFinanceHistoryCategory);
+
+            TextView account =
+                    row.findViewById(R.id.tvFinanceHistoryAccount);
+
+            TextView amount =
+                    row.findViewById(R.id.tvFinanceHistoryAmount);
+
+            TextView dateTime =
+                    row.findViewById(R.id.tvFinanceHistoryDateTime);
+
+        // Identify transaction type
+        boolean isExpense =
+                transaction.type == TransactionType.EXPENSE;
+
+        boolean isTransfer =
+                transaction.type == TransactionType.TRANSFER;
+
+// Retrieve source account display name
+        String accountName = transaction.accountKey;
+
+        if (accountName.startsWith("BANK_")) {
+
+            accountName = accountName.substring(
+                    "BANK_".length());
+
+        } else if (accountName.startsWith("EWALLET_")) {
+
+            accountName = accountName.substring(
+                    "EWALLET_".length());
+
+        } else if (accountName.equals("CASH")) {
+
+            accountName = "Cash";
+        }
+
+// Display transfer transaction
+        if (isTransfer) {
+
+            category.setText("Transfer");
+
+            // Retrieve destination account display name
+            String destinationName =
+                    transaction.destinationAccountKey;
+
+            if (destinationName == null) {
+
+                destinationName = "Unknown account";
+
+            } else if (destinationName.startsWith("BANK_")) {
+
+                destinationName = destinationName.substring(
+                        "BANK_".length());
+
+            } else if (destinationName.startsWith("EWALLET_")) {
+
+                destinationName = destinationName.substring(
+                        "EWALLET_".length());
+
+            } else if (destinationName.equals("CASH")) {
+
+                destinationName = "Cash";
+            }
+
+            // Display transfer direction
+            String transferDescription =
+                    accountName + " → " + destinationName;
+
+            // Display transfer fee only when applicable
+            if (transaction.transferFeeSen > 0) {
+
+                transferDescription += "\nTransfer fee: "
+                        + (isBalanceVisible
+                        ? formatAmount(transaction.transferFeeSen)
+                        : "RM ••••••");
+            }
+
+            // Allow multiple lines for transfer information
+            account.setSingleLine(false);
+            account.setMaxLines(5);
+            account.setText(transferDescription);
+
+            // Configure transfer icon
+            icon.setImageResource(
+                    R.drawable.ic_finance_transfer);
+
+            icon.setBackgroundTintList(
+                    android.content.res.ColorStateList.valueOf(
+                            android.graphics.Color.parseColor(
+                                    "#E8F1FC")));
+
+            // Configure transfer amount colour
+            amount.setTextColor(
+                    android.graphics.Color.parseColor(
+                            "#164E91"));
+
+            // Display transfer amount without positive or negative sign
+            amount.setText(
+                    isBalanceVisible
+                            ? formatAmount(transaction.amountSen)
+                            : "RM ••••••");
+
+        } else {
+
+            // Display income or expense category
+            category.setText(transaction.category);
+
+            // Display account name
+            account.setText(accountName);
+
+            // Configure transaction icon and colour
+            if (isExpense) {
+
+                icon.setImageResource(
+                        R.drawable.ic_finance_expense);
+
+                icon.setBackgroundTintList(
+                        getColorStateList(
+                                R.color.finance_expense_light));
+
+                amount.setTextColor(
+                        getColor(R.color.finance_expense_save_tint));
+
+            } else {
+
+                icon.setImageResource(
+                        R.drawable.ic_finance_income);
+
+                icon.setBackgroundTintList(
+                        getColorStateList(
+                                R.color.finance_income_light));
+
+                amount.setTextColor(
+                        android.graphics.Color.parseColor("#127651"));
+            }
+
+            // Respect financial amount visibility
+            if (isBalanceVisible) {
+
+                String prefix = isExpense ? "- " : "+ ";
+
+                amount.setText(
+                        prefix + formatAmount(transaction.amountSen));
+
+            } else {
+
+                amount.setText("RM ••••••");
+            }
+        }
+
+            // Retrieve transaction date and time
+            java.util.Date transactionDate =
+                    new java.util.Date(transaction.timestampMillis);
+
+            // Format transaction date and time
+            String formattedDateTime =
+                    dateFormat.format(transactionDate)
+                            + ", "
+                            + timeFormat.format(transactionDate);
+
+            dateTime.setText(formattedDateTime);
+
+            // Add transaction row to the container
+            container.addView(row);
+        }
+    }
+
+    // Refresh recent transactions on the dashboard
+    private void updateRecentTransactions() {
+
+        // Retrieve transaction history page
+        View historyPage =
+                findViewById(R.id.financeTransactionHistoryPage);
+
+        // Refresh full history when the page is visible
+        if (historyPage.getVisibility() == View.VISIBLE) {
+
+            // Connect complete transaction list
+            android.widget.LinearLayout allTransactionsList =
+                    findViewById(R.id.financeAllTransactionsList);
+
+            // Connect transaction count
+            TextView historyCount =
+                    findViewById(R.id.tvFinanceHistoryCount);
+
+            // Retrieve total number of transactions
+            int totalTransactions = transactionHistory.size();
+
+            // Display transaction count
+            historyCount.setText(
+                    totalTransactions
+                            + (totalTransactions == 1
+                            ? " transaction"
+                            : " transactions"));
+
+            // Display all transactions without a record limit
+            displayFinanceTransactions(
+                    allTransactionsList,
+                    totalTransactions);
+        }
+
+        android.widget.LinearLayout transactionList =
+                findViewById(R.id.financeRecentTransactionsList);
+
+        TextView emptyMessage =
+                findViewById(R.id.tvFinanceEmptyTransactions);
+
+        // Display empty state when no transactions exist
+        emptyMessage.setVisibility(
+                transactionHistory.isEmpty()
+                        ? View.VISIBLE
+                        : View.GONE);
+
+        // Limit recent transactions to three records
+        final int recentLimit = 3;
+
+        // Display the latest three transactions
+        displayFinanceTransactions(
+                transactionList, recentLimit);
+
+        // Connect View All button
+        View viewAllButton =
+                findViewById(R.id.btnFinanceViewAll);
+
+        // Show View All only when more than three records exist
+        viewAllButton.setVisibility(
+                transactionHistory.size() > recentLimit
+                        ? View.VISIBLE
+                        : View.GONE
+        );
+    }
+
+        // Display the transfer bottom sheet
+        private void showTransferBottomSheet() {
+
+            BottomSheetDialog dialog = new BottomSheetDialog(this);
+
+            // Load transfer layout
+            dialog.setContentView(
+                    R.layout.bottom_sheet_finance_transfer);
+
+            // Connect transfer amount input
+            EditText transferAmount = dialog.findViewById(
+                    R.id.etFinanceTransferAmount);
+
+            // Connect optional transfer fee input
+            EditText transferFee = dialog.findViewById(
+                    R.id.etFinanceTransferFee);
+
+            // Apply automatic financial amount formatting
+            setupFinanceAmountInput(transferAmount);
+            setupFinanceAmountInput(transferFee);
+
+            // Connect total deduction display
+            TextView transferTotal = dialog.findViewById(
+                    R.id.tvFinanceTransferTotal);
+
+            // Calculate total deduction automatically
+            Runnable updateTransferTotal = () -> {
+
+                try {
+                    // Extract transfer amount in sen
+                    String amountDigits = transferAmount.getText()
+                            .toString()
+                            .replaceAll("[^0-9]", "");
+
+                    // Extract transfer fee in sen
+                    String feeDigits = transferFee.getText()
+                            .toString()
+                            .replaceAll("[^0-9]", "");
+
+                    // Treat empty inputs as zero
+                    long amountSen = amountDigits.isEmpty()
+                            ? 0L : Long.parseLong(amountDigits);
+
+                    long feeSen = feeDigits.isEmpty()
+                            ? 0L : Long.parseLong(feeDigits);
+
+                    // Calculate total deduction safely
+                    long totalSen = Math.addExact(amountSen, feeSen);
+
+                    // Display formatted total deduction
+                    transferTotal.setText(formatAmount(totalSen));
+
+                } catch (NumberFormatException | ArithmeticException e) {
+
+                    // Handle amounts exceeding supported limits
+                    transferTotal.setText("Invalid amount");
+                }
+            };
+
+            // Monitor transfer amount and fee changes
+            TextWatcher transferWatcher = new TextWatcher() {
+
+                @Override
+                public void beforeTextChanged(
+                        CharSequence s,
+                        int start,
+                        int count,
+                        int after) {
+                }
+
+                @Override
+                public void onTextChanged(
+                        CharSequence s,
+                        int start,
+                        int before,
+                        int count) {
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+
+                    updateTransferTotal.run();
+                }
+            };
+
+            // Apply listener to both amount fields
+            transferAmount.addTextChangedListener(transferWatcher);
+            transferFee.addTextChangedListener(transferWatcher);
+
+            // Display initial total deduction
+            updateTransferTotal.run();
+
+            // Connect transfer account selection buttons
+            View transferFromButton = dialog.findViewById(
+                    R.id.btnFinanceTransferFrom);
+
+            View transferToButton = dialog.findViewById(
+                    R.id.btnFinanceTransferTo);
+
+            // Connect selected account names
+            TextView transferFromName = dialog.findViewById(
+                    R.id.tvFinanceTransferFrom);
+
+            TextView transferToName = dialog.findViewById(
+                    R.id.tvFinanceTransferTo);
+
+            // Handle source and destination account selection
+            View.OnClickListener transferAccountListener = v -> {
+
+                // Require at least two accounts
+                if (existingAccounts.size() < 2) {
+
+                    Toast.makeText(
+                            this,
+                            "Please add at least two accounts to transfer money.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+
+                    return;
+                }
+
+                // Identify which account button was pressed
+                boolean selectingFrom = v == transferFromButton;
+
+                TextView selectedAccount = selectingFrom
+                        ? transferFromName : transferToName;
+
+                TextView otherAccount = selectingFrom
+                        ? transferToName : transferFromName;
+
+                // Retrieve available account identifiers
+                java.util.ArrayList<String> availableKeys =
+                        new java.util.ArrayList<>(
+                                existingAccounts.keySet());
+
+                // Exclude the account selected on the other side
+                availableKeys.remove(otherAccount.getTag());
+
+                // Prepare account display names
+                String[] accountNames =
+                        new String[availableKeys.size()];
+
+                for (int i = 0; i < availableKeys.size(); i++) {
+
+                    String key = availableKeys.get(i);
+
+                    if (key.startsWith("BANK_")) {
+
+                        accountNames[i] =
+                                key.substring("BANK_".length());
+
+                    } else if (key.startsWith("EWALLET_")) {
+
+                        accountNames[i] =
+                                key.substring("EWALLET_".length());
+
+                    } else if (key.equals("CASH")) {
+
+                        accountNames[i] = "Cash";
+
+                    } else {
+
+                        accountNames[i] = key;
+                    }
+                }
+
+                // Retrieve previously selected account
+                int selectedIndex = availableKeys.indexOf(
+                        selectedAccount.getTag());
+
+                // Display account selection dialog
+                new AlertDialog.Builder(this)
+                        .setTitle(selectingFrom
+                                ? R.string.finance_transfer_from
+                                : R.string.finance_transfer_to)
+                        .setSingleChoiceItems(
+                                accountNames,
+                                selectedIndex,
+                                (selectionDialog, which) -> {
+
+                                    // Store selected account identifier
+                                    selectedAccount.setTag(
+                                            availableKeys.get(which));
+
+                                    // Display selected account name
+                                    selectedAccount.setText(
+                                            accountNames[which]);
+
+                                    // Update selected text colour
+                                    selectedAccount.setTextColor(
+                                            android.graphics.Color.parseColor(
+                                                    "#172B45"));
+
+                                    // Close selection dialog
+                                    selectionDialog.dismiss();
+                                })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+            };
+
+            // Apply account selection listeners
+            transferFromButton.setOnClickListener(
+                    transferAccountListener);
+
+            transferToButton.setOnClickListener(
+                    transferAccountListener);
+
+            // Connect transfer date and time buttons
+            TextView transferDateButton = dialog.findViewById(
+                    R.id.btnFinanceTransferDate);
+
+            TextView transferTimeButton = dialog.findViewById(
+                    R.id.btnFinanceTransferTime);
+
+            // Retrieve current date and time
+            java.util.Calendar selectedDateTime =
+                    java.util.Calendar.getInstance();
+
+            // Configure date format
+            java.text.SimpleDateFormat dateFormat =
+                    new java.text.SimpleDateFormat(
+                            "dd MMM yyyy",
+                            java.util.Locale.ENGLISH
+                    );
+
+            // Follow user's device time format
+            java.text.DateFormat timeFormat =
+                    android.text.format.DateFormat.getTimeFormat(this);
+
+            // Display current date
+            transferDateButton.setText(
+                    dateFormat.format(selectedDateTime.getTime()));
+
+            // Display current time
+            transferTimeButton.setText(
+                    timeFormat.format(selectedDateTime.getTime()));
+
+            // Handle transfer date selection
+            transferDateButton.setOnClickListener(v -> {
+
+                android.app.DatePickerDialog datePicker =
+                        new android.app.DatePickerDialog(
+                                this,
+                                (view, year, month, dayOfMonth) -> {
+
+                                    // Update selected date
+                                    selectedDateTime.set(
+                                            year,
+                                            month,
+                                            dayOfMonth
+                                    );
+
+                                    // Refresh displayed date
+                                    transferDateButton.setText(
+                                            dateFormat.format(
+                                                    selectedDateTime.getTime()));
+                                },
+                                selectedDateTime.get(
+                                        java.util.Calendar.YEAR),
+                                selectedDateTime.get(
+                                        java.util.Calendar.MONTH),
+                                selectedDateTime.get(
+                                        java.util.Calendar.DAY_OF_MONTH)
+                        );
+
+                datePicker.show();
+            });
+
+            // Handle transfer time selection
+            transferTimeButton.setOnClickListener(v -> {
+
+                android.app.TimePickerDialog timePicker =
+                        new android.app.TimePickerDialog(
+                                this,
+                                (view, hourOfDay, minute) -> {
+
+                                    // Update selected time
+                                    selectedDateTime.set(
+                                            java.util.Calendar.HOUR_OF_DAY,
+                                            hourOfDay
+                                    );
+
+                                    selectedDateTime.set(
+                                            java.util.Calendar.MINUTE,
+                                            minute
+                                    );
+
+                                    // Refresh displayed time
+                                    transferTimeButton.setText(
+                                            timeFormat.format(
+                                                    selectedDateTime.getTime()));
+                                },
+                                selectedDateTime.get(
+                                        java.util.Calendar.HOUR_OF_DAY),
+                                selectedDateTime.get(
+                                        java.util.Calendar.MINUTE),
+                                android.text.format.DateFormat
+                                        .is24HourFormat(this)
+                        );
+
+                timePicker.show();
+            });
+
+            // Connect Confirm Transfer button
+            com.google.android.material.button.MaterialButton
+                    confirmTransferButton = dialog.findViewById(
+                    R.id.btnFinanceConfirmTransfer);
+
+            // Validate transfer information
+            Runnable validateTransferForm = () -> {
+
+                // Retrieve selected account identifiers
+                String fromKey = (String) transferFromName.getTag();
+                String toKey = (String) transferToName.getTag();
+
+                // Validate selected accounts
+                boolean accountsValid =
+                        fromKey != null
+                                && toKey != null
+                                && !fromKey.equals(toKey)
+                                && existingAccounts.containsKey(fromKey)
+                                && existingAccounts.containsKey(toKey);
+
+                boolean formValid = false;
+
+                // Clear previous validation warnings
+                transferAmount.setError(null);
+                transferFee.setError(null);
+
+                try {
+
+                    // Retrieve transfer amount in sen
+                    String amountDigits = transferAmount.getText()
+                            .toString()
+                            .replaceAll("[^0-9]", "");
+
+                    // Retrieve transfer fee in sen
+                    String feeDigits = transferFee.getText()
+                            .toString()
+                            .replaceAll("[^0-9]", "");
+
+                    long amountSen = amountDigits.isEmpty()
+                            ? 0L : Long.parseLong(amountDigits);
+
+                    long feeSen = feeDigits.isEmpty()
+                            ? 0L : Long.parseLong(feeDigits);
+
+                    // Calculate total deduction safely
+                    long totalDeductionSen =
+                            Math.addExact(amountSen, feeSen);
+
+                    // Retrieve source account balance
+                    Long availableBalance = fromKey == null
+                            ? null : existingAccounts.get(fromKey);
+
+                    // Check sufficient balance including transfer fee
+                    boolean insufficientBalance =
+                            availableBalance != null
+                                    && amountSen > 0
+                                    && totalDeductionSen > availableBalance;
+
+                    // Display insufficient balance warning
+                    if (insufficientBalance) {
+
+                        transferAmount.setError(
+                                getString(R.string.finance_insufficient_funds));
+                    }
+
+                    // Check all transfer requirements
+                    formValid = accountsValid
+                            && amountSen > 0
+                            && feeSen >= 0
+                            && availableBalance != null
+                            && !insufficientBalance;
+
+                } catch (NumberFormatException | ArithmeticException e) {
+
+                    transferAmount.setError("Invalid amount");
+                }
+
+                // Enable or disable Confirm Transfer button
+                confirmTransferButton.setEnabled(formValid);
+
+                // Update button appearance
+                confirmTransferButton.setAlpha(
+                        formValid ? 1.0f : 0.5f);
+            };
+
+            // Monitor transfer form changes
+            TextWatcher transferValidationWatcher = new TextWatcher() {
+
+                @Override
+                public void beforeTextChanged(
+                        CharSequence s,
+                        int start,
+                        int count,
+                        int after) {
+                }
+
+                @Override
+                public void onTextChanged(
+                        CharSequence s,
+                        int start,
+                        int before,
+                        int count) {
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+
+                    validateTransferForm.run();
+                }
+            };
+
+            // Monitor amount and fee changes
+            transferAmount.addTextChangedListener(
+                    transferValidationWatcher);
+
+            transferFee.addTextChangedListener(
+                    transferValidationWatcher);
+
+            // Monitor account selection changes
+            transferFromName.addTextChangedListener(
+                    transferValidationWatcher);
+
+            transferToName.addTextChangedListener(
+                    transferValidationWatcher);
+
+            // Apply initial validation
+            validateTransferForm.run();
+
+            // Connect optional transfer notes
+            EditText transferNotes = dialog.findViewById(
+                    R.id.etFinanceTransferNotes);
+
+// Handle Confirm Transfer button
+            confirmTransferButton.setOnClickListener(v -> {
+
+                // Prevent repeated submissions
+                if (!dialog.isShowing() || !v.isEnabled()) {
+                    return;
+                }
+
+                // Revalidate transfer information
+                validateTransferForm.run();
+
+                if (!v.isEnabled()) {
+                    return;
+                }
+
+                // Retrieve selected account identifiers
+                String fromKey = (String) transferFromName.getTag();
+                String toKey = (String) transferToName.getTag();
+
+                // Prevent invalid account selections
+                if (fromKey == null
+                        || toKey == null
+                        || fromKey.equals(toKey)) {
+                    return;
+                }
+
+                // Retrieve current account balances
+                Long fromBalance = existingAccounts.get(fromKey);
+                Long toBalance = existingAccounts.get(toKey);
+
+                if (fromBalance == null || toBalance == null) {
+
+                    Toast.makeText(
+                            this,
+                            "Please select valid accounts.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+
+                    return;
+                }
+
+                // Prepare updated financial balances
+                final long newFromBalance;
+                final long newToBalance;
+                final long newTotalAssets;
+                final long newExpenses;
+
+                final FinanceTransaction transaction;
+
+                try {
+
+                    // Retrieve transfer amount in sen
+                    String amountDigits = transferAmount.getText()
+                            .toString()
+                            .replaceAll("[^0-9]", "");
+
+                    // Retrieve optional transfer fee in sen
+                    String feeDigits = transferFee.getText()
+                            .toString()
+                            .replaceAll("[^0-9]", "");
+
+                    long amountSen = amountDigits.isEmpty()
+                            ? 0L : Long.parseLong(amountDigits);
+
+                    long feeSen = feeDigits.isEmpty()
+                            ? 0L : Long.parseLong(feeDigits);
+
+                    // Reject invalid amounts
+                    if (amountSen <= 0 || feeSen < 0) {
+                        return;
+                    }
+
+                    // Calculate total deduction
+                    long totalDeductionSen =
+                            Math.addExact(amountSen, feeSen);
+
+                    // Recheck sufficient balance
+                    if (totalDeductionSen > fromBalance) {
+
+                        transferAmount.setError(
+                                getString(R.string.finance_insufficient_funds));
+
+                        return;
+                    }
+
+                    // Deduct transfer amount and fee from source account
+                    newFromBalance = Math.subtractExact(
+                            fromBalance, totalDeductionSen);
+
+                    // Add transfer amount to destination account
+                    newToBalance = Math.addExact(
+                            toBalance, amountSen);
+
+                    // Deduct only the transfer fee from total assets
+                    newTotalAssets = Math.subtractExact(
+                            totalBalanceSen, feeSen);
+
+                    // Record transfer fee as an expense
+                    newExpenses = Math.addExact(
+                            expensesSen, feeSen);
+
+                    // Create a single transfer transaction record
+                    transaction = new FinanceTransaction(
+                            TransactionType.TRANSFER,
+                            fromKey,
+                            feeSen > 0
+                                    ? getString(R.string.finance_transfer_fee_category)
+                                    : "Transfer",
+                            amountSen,
+                            selectedDateTime.getTimeInMillis(),
+                            transferNotes.getText().toString().trim(),
+                            toKey,
+                            feeSen
+                    );
+
+                } catch (NumberFormatException |
+                         ArithmeticException e) {
+
+                    transferAmount.setError(
+                            "Please check the transfer amount and fee.");
+
+                    return;
+                }
+
+                // Prevent duplicate submission
+                v.setEnabled(false);
+
+                // Update both account balances
+                existingAccounts.put(fromKey, newFromBalance);
+                existingAccounts.put(toKey, newToBalance);
+
+                // Update total assets and expenses
+                totalBalanceSen = newTotalAssets;
+                expensesSen = newExpenses;
+
+                // Store one transfer record in transaction history
+                transactionHistory.add(transaction);
+
+                // Refresh dashboard, accounts and transaction history
+                updateBalanceVisibility();
+
+                // Close transfer bottom sheet
+                dialog.dismiss();
+
+                // Display successful transfer confirmation
+                Toast.makeText(
+                        this,
+                        "Transfer recorded successfully.",
+                        Toast.LENGTH_SHORT
+                ).show();
+            });
+
+            // Expand bottom sheet
+            dialog.getBehavior().setState(
+                    com.google.android.material.bottomsheet
+                            .BottomSheetBehavior.STATE_EXPANDED);
+
+            // Display bottom sheet
+            dialog.show();
+        }
+
+        // Update financial amount visibility
+        private void updateBalanceVisibility() {
 
         // Synchronize individual account balances
         updateFinanceAccountList();
+
+        // Synchronize recent transaction history
+        updateRecentTransactions();
 
         if (isBalanceVisible) {
 

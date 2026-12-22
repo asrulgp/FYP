@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/finance_surface"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/financeTransferContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Transfer title -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/finance_transfer_title"
+            android:textColor="#172B45"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <!-- Transfer amount card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_finance_balance"
+            android:padding="20dp">
+
+            <!-- Amount label -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/etFinanceTransferAmount"
+                android:text="@string/finance_transfer_amount"
+                android:textColor="@color/finance_text_white"
+                android:textSize="15sp" />
+
+            <!-- Amount input -->
+            <EditText
+                android:id="@+id/etFinanceTransferAmount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="56dp"
+                android:backgroundTint="#80FFFFFF"
+                android:hint="0.00"
+                android:inputType="number"
+                android:imeOptions="actionNext"
+                android:maxLines="1"
+                android:saveEnabled="false"
+                android:textColor="@color/finance_text_white"
+                android:textColorHint="#99FFFFFF"
+                android:textSize="32sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- Transfer account selection -->
+        <!-- From account label -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/finance_transfer_from"
+            android:textColor="#172B45"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Source account selection -->
+        <LinearLayout
+            android:id="@+id/btnFinanceTransferFrom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_finance_card"
+            android:foreground="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingHorizontal="16dp"
+            android:baselineAligned="false">
+
+            <TextView
+                android:id="@+id/tvFinanceTransferFrom"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Select account"
+                android:textColor="#64748B"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="›"
+                android:textColor="#64748B"
+                android:textSize="24sp"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- To account label -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/finance_transfer_to"
+            android:textColor="#172B45"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Destination account selection -->
+        <LinearLayout
+            android:id="@+id/btnFinanceTransferTo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_finance_card"
+            android:foreground="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingHorizontal="16dp"
+            android:baselineAligned="false">
+
+            <TextView
+                android:id="@+id/tvFinanceTransferTo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Select account"
+                android:textColor="#64748B"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="›"
+                android:textColor="#64748B"
+                android:textSize="24sp"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- Transfer fee -->
+        <!-- Transfer fee label -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:labelFor="@id/etFinanceTransferFee"
+            android:text="@string/finance_transfer_fee"
+            android:textColor="#172B45"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Optional transfer fee input -->
+        <EditText
+            android:id="@+id/etFinanceTransferFee"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="56dp"
+            android:background="@drawable/bg_finance_card"
+            android:paddingHorizontal="16dp"
+            android:hint="0.00"
+            android:inputType="number"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:saveEnabled="false"
+            android:textColor="#172B45"
+            android:textColorHint="#64748B"
+            android:textSize="16sp" />
+
+        <!-- Total deduction summary -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_finance_card"
+            android:padding="16dp"
+            android:baselineAligned="false">
+
+            <!-- Total deduction label -->
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/finance_transfer_total"
+                android:textColor="#172B45"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <!-- Calculated deduction amount -->
+            <TextView
+                android:id="@+id/tvFinanceTransferTotal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="RM 0.00"
+                android:textColor="#164E91"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- Transfer date and time -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false">
+
+            <!-- Transfer date section -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:orientation="vertical">
+
+                <!-- Date label -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Date"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <!-- Date selection button -->
+                <TextView
+                    android:id="@+id/btnFinanceTransferDate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="52dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_finance_card"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="Select date"
+                    android:textColor="#172B45"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+            <!-- Transfer time section -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:orientation="vertical">
+
+                <!-- Time label -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Time"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <!-- Time selection button -->
+                <TextView
+                    android:id="@+id/btnFinanceTransferTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="52dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_finance_card"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="Select time"
+                    android:textColor="#172B45"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Transfer notes -->
+        <!-- Notes label -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:labelFor="@id/etFinanceTransferNotes"
+            android:text="Notes (optional)"
+            android:textColor="#172B45"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Optional transfer notes -->
+        <EditText
+            android:id="@+id/etFinanceTransferNotes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="80dp"
+            android:background="@drawable/bg_finance_card"
+            android:gravity="top|start"
+            android:padding="16dp"
+            android:hint="Add a note..."
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLength="250"
+            android:maxLines="5"
+            android:textColor="#172B45"
+            android:textColorHint="#64748B"
+            android:textSize="15sp" />
+
+        <!-- Confirm transfer button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFinanceConfirmTransfer"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="20dp"
+            android:text="@string/finance_transfer_confirm"
+            android:textAllCaps="false"
+            android:textColor="@color/finance_text_white"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:enabled="false"
+            android:alpha="0.5"
+            app:backgroundTint="#164E91"
+            app:cornerRadius="14dp"
+            app:elevation="0dp" />
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

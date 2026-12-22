@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:baselineAligned="false"
+    android:minHeight="72dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp"
+    tools:background="@color/finance_surface">
+
+    <!-- Transaction type icon -->
+    <ImageView
+        android:id="@+id/ivFinanceHistoryIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_finance_action_circle"
+        android:scaleType="center"
+        android:contentDescription="@null"
+        tools:backgroundTint="@color/finance_expense_light"
+        tools:src="@drawable/ic_finance_expense" />
+
+    <!-- Transaction information -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:orientation="vertical">
+
+        <!-- Transaction category -->
+        <TextView
+            android:id="@+id/tvFinanceHistoryCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end"
+            tools:text="Food &amp; Drinks" />
+
+        <!-- Transaction account name -->
+        <TextView
+            android:id="@+id/tvFinanceHistoryAccount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#64748B"
+            android:textSize="12sp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            tools:text="Cash" />
+
+    </LinearLayout>
+
+    <!-- Transaction amount and date -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="end">
+
+        <!-- Transaction amount -->
+        <TextView
+            android:id="@+id/tvFinanceHistoryAmount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:saveEnabled="false"
+            tools:text="- RM 12.50"
+            tools:textColor="#B42330" />
+
+        <!-- Transaction date and time -->
+        <TextView
+            android:id="@+id/tvFinanceHistoryDateTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="end"
+            android:textColor="#64748B"
+            android:textSize="11sp"
+            tools:text="22 Dec, 3:40 PM" />
+
+    </LinearLayout>
+
+</LinearLayout>
