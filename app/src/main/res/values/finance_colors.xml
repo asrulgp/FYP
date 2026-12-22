@@ -36,4 +36,6 @@
     <color name="finance_nav_inactive">#718096</color>
     <color name="finance_nav_active_bg">#E6EFFB</color>
 
+    <!-- Expense save button colour -->
+    <color name="finance_expense_save_tint">#B42330</color>
 </resources>

@@ -15,4 +15,17 @@
 
     </string-array>
 
+    <!-- Expense categories -->
+    <string-array name="finance_expense_categories">
+        <item>Food &amp; Drinks</item>
+        <item>Transport</item>
+        <item>Education</item>
+        <item>Accommodation</item>
+        <item>Bills &amp; Utilities</item>
+        <item>Health</item>
+        <item>Shopping</item>
+        <item>Entertainment</item>
+        <item>Others</item>
+    </string-array>
+
 </resources>

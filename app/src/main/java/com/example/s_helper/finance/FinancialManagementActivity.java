@@ -102,9 +102,15 @@ public class FinancialManagementActivity extends AppCompatActivity {
         financeVisit = new androidx.lifecycle.ViewModelProvider(this)
                 .get(FinanceVisit.class);
 
+        // Open Add Expense bottom sheet
         // Open Add Income bottom sheet
         findViewById(R.id.btnFinanceIncome)
                 .setOnClickListener(v -> showIncomeBottomSheet());
+
+        findViewById(R.id.btnFinanceExpense)
+                .setOnClickListener(v ->
+                        showTransactionBottomSheet(
+                                TransactionType.EXPENSE));
 
         // Open Add Account bottom sheet
         findViewById(R.id.btnFinanceAddFirstAccount).setOnClickListener(v -> {
@@ -813,13 +819,48 @@ public class FinancialManagementActivity extends AppCompatActivity {
     }
 
     // Display Add Income bottom sheet
+    // Define supported transaction types
+    private enum TransactionType {
+        INCOME,
+        EXPENSE
+    }
+
+    // Display Add Income bottom sheet
     private void showIncomeBottomSheet() {
+        showTransactionBottomSheet(TransactionType.INCOME);
+    }
+
+    // Shared transaction bottom sheet
+    private void showTransactionBottomSheet(TransactionType type) {
+
+        // Identify transaction type
+        boolean isExpense = type == TransactionType.EXPENSE;
 
         BottomSheetDialog dialog =
                 new BottomSheetDialog(this);
 
         dialog.setContentView(
                 R.layout.bottom_sheet_finance_transaction);
+
+        // Connect transaction labels
+        TextView accountLabel = dialog.findViewById(
+                R.id.tvFinanceTransactionAccountLabel);
+
+        TextView categoryLabel = dialog.findViewById(
+                R.id.tvFinanceTransactionCategoryLabel);
+
+        // Configure expense form appearance
+        if (isExpense) {
+
+            TextView title = dialog.findViewById(
+                    R.id.tvFinanceTransactionTitle);
+
+            title.setText(R.string.finance_add_expense);
+
+            accountLabel.setText(R.string.finance_pay_from);
+
+            categoryLabel.setText(R.string.finance_expense_category);
+        }
 
         // Connect transaction amount input
         EditText transactionAmount = dialog.findViewById(
@@ -887,7 +928,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
             // Display account selection dialog
             new AlertDialog.Builder(this)
-                    .setTitle("Receive into")
+                    .setTitle(accountLabel.getText())
                     .setSingleChoiceItems(
                             accountNames,
                             selectedIndex,
@@ -920,10 +961,13 @@ public class FinancialManagementActivity extends AppCompatActivity {
         TextView transactionCategoryName =
                 dialog.findViewById(R.id.tvFinanceTransactionCategory);
 
-// Retrieve income categories from XML
+        // Retrieve categories based on transaction type
         String[] incomeCategories =
                 getResources().getStringArray(
-                        R.array.finance_income_categories);
+                        isExpense
+                                ? R.array.finance_expense_categories
+                                : R.array.finance_income_categories
+                );
 
 // Handle income category selection
         transactionCategoryButton.setOnClickListener(v -> {
@@ -934,7 +978,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
             // Display income category selection dialog
             new AlertDialog.Builder(this)
-                    .setTitle("Income category")
+                    .setTitle(categoryLabel.getText())
                     .setSingleChoiceItems(
                             incomeCategories,
                             selectedIndex,
@@ -1054,10 +1098,26 @@ public class FinancialManagementActivity extends AppCompatActivity {
         });
 
         // Connect Save Transaction button
-        View saveTransactionButton =
+        com.google.android.material.button.MaterialButton saveTransactionButton =
                 dialog.findViewById(R.id.btnFinanceSaveTransaction);
 
-        // Validate income transaction information
+        // Configure Save button based on transaction type
+        if (isExpense) {
+
+            // Display expense button text
+            saveTransactionButton.setText(
+                    R.string.finance_save_expense);
+
+            // Apply expense button colour
+            saveTransactionButton.setBackgroundTintList(
+                    ContextCompat.getColorStateList(
+                            this,
+                            R.color.finance_expense_save_tint
+                    )
+            );
+        }
+
+        // Validate income and expense transaction information
         Runnable validateIncomeForm = () -> {
 
             // Retrieve formatted transaction amount
@@ -1066,46 +1126,69 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     .replace(",", "")
                     .trim();
 
-            boolean amountValid = false;
+            long amountSen = 0L;
 
-            // Validate financial amount
+            // Convert Malaysian Ringgit into sen
             if (!amountText.isEmpty()) {
 
                 try {
 
-                    // Convert Malaysian Ringgit into sen
-                    long amountSen = new BigDecimal(amountText)
+                    amountSen = new BigDecimal(amountText)
                             .movePointRight(2)
                             .longValueExact();
-
-                    // Income must be greater than zero
-                    amountValid = amountSen > 0;
 
                 } catch (NumberFormatException |
                          ArithmeticException e) {
 
-                    amountValid = false;
+                    amountSen = 0L;
                 }
             }
 
-            // Validate selected account
-            boolean accountValid =
-                    existingAccounts.containsKey(
-                            transactionAccountName.getTag());
+            // Transaction amount must be greater than zero
+            boolean amountValid = amountSen > 0;
 
-            // Validate selected income category
+            // Retrieve selected account balance
+            Long accountBalanceSen = existingAccounts.get(
+                    transactionAccountName.getTag());
+
+            // Validate selected account
+            boolean accountValid = accountBalanceSen != null;
+
+            // Validate selected transaction category
             boolean categoryValid =
                     Arrays.asList(incomeCategories).contains(
                             transactionCategoryName.getTag());
 
-            // Check all required fields
-            boolean formValid =
-                    amountValid && accountValid && categoryValid;
+            // Check sufficient balance for expenses only
+            boolean insufficientBalance =
+                    isExpense
+                            && accountValid
+                            && amountValid
+                            && amountSen > accountBalanceSen;
 
-            // Enable or disable Save Income button
+            // Display insufficient balance warning
+            if (insufficientBalance) {
+
+                transactionAmount.setError(
+                        getString(R.string.finance_insufficient_funds));
+
+            } else if (transactionAmount.getError() != null) {
+
+                // Clear previous warning
+                transactionAmount.setError(null);
+            }
+
+            // Check all required conditions
+            boolean formValid =
+                    amountValid
+                            && accountValid
+                            && categoryValid
+                            && !insufficientBalance;
+
+            // Enable or disable Save button
             saveTransactionButton.setEnabled(formValid);
 
-            // Update button appearance
+            // Update Save button appearance
             saveTransactionButton.setAlpha(
                     formValid ? 1.0f : 0.5f);
         };
@@ -1150,7 +1233,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
         // Apply initial validation
         validateIncomeForm.run();
 
-        // Handle Save Income button
+        // Handle Save Income and Expense button
         saveTransactionButton.setOnClickListener(v -> {
 
             // Prevent repeated submissions
@@ -1158,21 +1241,28 @@ public class FinancialManagementActivity extends AppCompatActivity {
                 return;
             }
 
-            // Recheck income validation
+            // Recheck transaction validation
             validateIncomeForm.run();
 
             if (!v.isEnabled()) {
                 return;
             }
 
-            // Retrieve selected account
+            // Retrieve selected account identifier
             String key = (String) transactionAccountName.getTag();
 
+            // Retrieve current account balance
             Long balance = existingAccounts.get(key);
 
             if (balance == null) {
                 return;
             }
+
+            // Prepare updated financial balances
+            final long newBalance;
+            final long newAssets;
+            long newIncome = incomeSen;
+            long newExpenses = expensesSen;
 
             try {
 
@@ -1187,49 +1277,83 @@ public class FinancialManagementActivity extends AppCompatActivity {
                         .movePointRight(2)
                         .longValueExact();
 
+                // Reject invalid transaction amounts
                 if (amountSen <= 0) {
                     return;
                 }
 
-                // Calculate updated balances safely
-                long newBalance = Math.addExact(
-                        balance, amountSen);
+                if (isExpense) {
 
-                long newIncome = Math.addExact(
-                        incomeSen, amountSen);
+                    // Recheck available account balance
+                    if (amountSen > balance) {
 
-                long newAssets = Math.addExact(
-                        totalBalanceSen, amountSen);
+                        transactionAmount.setError(
+                                getString(R.string.finance_insufficient_funds));
 
-                // Prevent duplicate submission
-                v.setEnabled(false);
+                        return;
+                    }
 
-                // Update selected account balance
-                existingAccounts.put(key, newBalance);
+                    // Deduct expense from selected account
+                    newBalance = Math.subtractExact(
+                            balance, amountSen);
 
-                // Update financial totals
-                incomeSen = newIncome;
-                totalBalanceSen = newAssets;
+                    // Deduct expense from total assets
+                    newAssets = Math.subtractExact(
+                            totalBalanceSen, amountSen);
 
-                // Refresh dashboard and account list
-                updateBalanceVisibility();
+                    // Increase total expenses
+                    newExpenses = Math.addExact(
+                            expensesSen, amountSen);
 
-                // Close income bottom sheet
-                dialog.dismiss();
+                } else {
 
-                // Display confirmation
-                Toast.makeText(
-                        this,
-                        "Income added",
-                        Toast.LENGTH_SHORT
-                ).show();
+                    // Add income to selected account
+                    newBalance = Math.addExact(
+                            balance, amountSen);
+
+                    // Increase total assets
+                    newAssets = Math.addExact(
+                            totalBalanceSen, amountSen);
+
+                    // Increase total income
+                    newIncome = Math.addExact(
+                            incomeSen, amountSen);
+                }
 
             } catch (NumberFormatException |
                      ArithmeticException e) {
 
                 transactionAmount.setError(
                         "Please check the amount");
+
+                return;
             }
+
+            // Prevent duplicate submission
+            v.setEnabled(false);
+
+            // Update selected account balance
+            existingAccounts.put(key, newBalance);
+
+            // Update all financial totals
+            totalBalanceSen = newAssets;
+            incomeSen = newIncome;
+            expensesSen = newExpenses;
+
+            // Refresh dashboard and individual accounts
+            updateBalanceVisibility();
+
+            // Close transaction bottom sheet
+            dialog.dismiss();
+
+            // Display transaction confirmation
+            Toast.makeText(
+                    this,
+                    isExpense
+                            ? getString(R.string.finance_expense_added)
+                            : "Income added",
+                    Toast.LENGTH_SHORT
+            ).show();
         });
 
         // Expand bottom sheet

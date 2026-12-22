@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">S-HELPER</string>
+
+    <!-- Financial Management - Expense -->
+    <string name="finance_add_expense">Add expense</string>
+    <string name="finance_pay_from">Pay from</string>
+    <string name="finance_expense_category">Expense category</string>
+    <string name="finance_save_expense">Save expense</string>
+    <string name="finance_expense_added">Expense added</string>
+    <string name="finance_insufficient_funds">Insufficient balance. Please check your account or record any missing transactions first.</string>
 </resources>
