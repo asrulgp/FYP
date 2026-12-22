@@ -411,6 +411,16 @@
             android:textColor="#65758B" />
 
         <TextView
+            android:id="@+id/navFinance"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="Finance"
+            android:textSize="12sp"
+            android:textColor="#65758B" />
+
+        <TextView
             android:id="@+id/navProfile"
             android:layout_width="0dp"
             android:layout_height="match_parent"

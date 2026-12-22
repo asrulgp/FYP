@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/finance_background"
+    tools:context=".finance.FinancialManagementActivity">
+
+    <!-- Scrollable dashboard content -->
+    <ScrollView
+        android:id="@+id/financeScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/financeContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Total balance card -->
+            <LinearLayout
+                android:id="@+id/financeBalanceCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_finance_balance">
+
+                <!-- Balance content container -->
+                <LinearLayout
+                    android:id="@+id/financeBalanceContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                <!-- Balance information and visibility button -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:baselineAligned="false">
+
+                    <!-- Balance information -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Total Assets"
+                            android:textColor="@color/finance_text_white"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvFinanceTotalBalance"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="RM 0.00"
+                            android:textColor="@color/finance_text_white"
+                            android:textSize="32sp"
+                            android:textStyle="bold" />
+
+                    </LinearLayout>
+
+                    <!-- Balance visibility button -->
+                    <ImageButton
+                        android:id="@+id/btnFinanceVisibility"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="top"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/ic_finance_visibility"
+                        android:scaleType="center"
+                        android:contentDescription="Hide financial amounts" />
+
+                </LinearLayout>
+
+                <!-- Balance divider -->
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@color/finance_text_white"
+                    android:alpha="0.2"
+                    android:importantForAccessibility="no" />
+
+                <!-- Income and Expenses section -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <!-- Income -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="↙ Income"
+                            android:textColor="@color/finance_income_light"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvFinanceIncome"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="RM 0.00"
+                            android:textColor="@color/finance_text_white"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                    </LinearLayout>
+
+                    <!-- Expenses -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="↗ Expenses"
+                            android:textColor="@color/finance_expense_light"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvFinanceExpenses"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="RM 0.00"
+                            android:textColor="@color/finance_text_white"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+                <!-- Add Account button for users without accounts -->
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnFinanceAddFirstAccount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
+                    android:background="#14FFFFFF"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center"
+                    android:text="＋ Add account"
+                    android:textAllCaps="false"
+                    android:textColor="@color/finance_text_white"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:visibility="visible" />
+
+                <!-- My Accounts expandable bar -->
+                <FrameLayout
+                    android:id="@+id/financeAccountBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone">
+
+                    <include
+                        layout="@layout/view_finance_account_bar" />
+
+                </FrameLayout>
+
+                <!-- Expandable account list -->
+                <LinearLayout
+                    android:id="@+id/financeAccountList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="#14FFFFFF"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="12dp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+            <!-- Quick Action Buttons -->
+            <LinearLayout
+                android:id="@+id/financeQuickActions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <!-- Income Button -->
+                <LinearLayout
+                    android:id="@+id/btnFinanceIncome"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/bg_finance_card"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_finance_action_circle"
+                        android:backgroundTint="@color/finance_income_light"
+                        android:src="@drawable/ic_finance_income"
+                        android:scaleType="center"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Income"
+                        android:textSize="12sp"
+                        android:textColor="@color/finance_text_primary"
+                        android:gravity="center" />
+
+                </LinearLayout>
+
+                <!-- Expense Button -->
+                <LinearLayout
+                    android:id="@+id/btnFinanceExpense"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/bg_finance_card"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_finance_action_circle"
+                        android:backgroundTint="@color/finance_expense_light"
+                        android:src="@drawable/ic_finance_expense"
+                        android:scaleType="center"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Expense"
+                        android:textSize="12sp"
+                        android:textColor="@color/finance_text_primary"
+                        android:gravity="center" />
+
+                </LinearLayout>
+
+                <!-- Transfer Button -->
+                <LinearLayout
+                    android:id="@+id/btnFinanceTransfer"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/bg_finance_card"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_finance_action_circle"
+                        android:backgroundTint="@color/finance_transfer_light"
+                        android:src="@drawable/ic_finance_transfer"
+                        android:scaleType="center"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Transfer"
+                        android:textSize="12sp"
+                        android:textColor="@color/finance_text_primary"
+                        android:gravity="center" />
+
+                </LinearLayout>
+
+                <!-- More Button -->
+                <LinearLayout
+                    android:id="@+id/btnFinanceMore"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/bg_finance_card"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_finance_action_circle"
+                        android:backgroundTint="@color/finance_neutral_light"
+                        android:src="@drawable/ic_finance_more"
+                        android:scaleType="center"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="More"
+                        android:textSize="12sp"
+                        android:textColor="@color/finance_text_primary"
+                        android:gravity="center" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </ScrollView>
+
+    <!-- Fixed bottom navigation -->
+    <LinearLayout
+        android:id="@+id/financeBottomNavigation"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:orientation="horizontal"
+        android:background="@color/finance_surface"
+        android:gravity="center_vertical">
+
+    </LinearLayout>
+
+</LinearLayout>

@@ -297,7 +297,7 @@
             android:text="Confirm Timetable"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
-            android:backgroundTint="#0866DC"
+            android:backgroundTint="@color/timetable_confirm_tint"
             android:enabled="false" />
 
         <!-- Back to Home -->

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:baselineAligned="false"
+    android:minHeight="56dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    tools:background="@color/finance_primary">
+
+    <!-- Account type icon -->
+    <ImageView
+        android:id="@+id/ivFinanceAccountIcon"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="@drawable/bg_finance_action_circle"
+        android:padding="7dp"
+        android:scaleType="fitCenter"
+        android:contentDescription="@null"
+        tools:backgroundTint="@color/finance_bank_light"
+        tools:src="@drawable/ic_finance_bank" />
+
+    <!-- Account name -->
+    <TextView
+        android:id="@+id/tvFinanceAccountName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:textColor="@color/finance_text_white"
+        android:textSize="15sp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        tools:text="Maybank" />
+
+    <!-- Account balance -->
+    <TextView
+        android:id="@+id/tvFinanceAccountBalance"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textColor="@color/finance_text_white"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        tools:text="RM ••••••" />
+
+</LinearLayout>

@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/finance_surface"
+    android:scrollbars="none"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:focusable="true"
+        android:focusableInTouchMode="true">
+
+        <!-- Transaction title -->
+        <TextView
+            android:id="@+id/tvFinanceTransactionTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Add income"
+            android:textColor="#172B43"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <!-- Financial amount card -->
+        <LinearLayout
+            android:id="@+id/financeTransactionAmountCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_finance_balance"
+            android:padding="20dp">
+
+            <!-- Amount label -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/etFinanceTransactionAmount"
+                android:text="Amount (RM)"
+                android:textColor="@color/finance_text_white"
+                android:textSize="15sp" />
+
+            <!-- Amount input -->
+            <EditText
+                android:id="@+id/etFinanceTransactionAmount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="56dp"
+                android:backgroundTint="#80FFFFFF"
+                android:hint="0.00"
+                android:inputType="number"
+                android:imeOptions="actionDone"
+                android:maxLines="1"
+                android:saveEnabled="false"
+                android:textColor="@color/finance_text_white"
+                android:textColorHint="#99FFFFFF"
+                android:textSize="32sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- Account selection label -->
+        <TextView
+            android:id="@+id/tvFinanceTransactionAccountLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Receive into"
+            android:textColor="#172B43"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Account selection button -->
+        <LinearLayout
+            android:id="@+id/btnFinanceTransactionAccount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_finance_card"
+            android:foreground="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:baselineAligned="false">
+
+            <!-- Selected account name -->
+            <TextView
+                android:id="@+id/tvFinanceTransactionAccount"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Select account"
+                android:textColor="#64748B"
+                android:textSize="15sp" />
+
+            <!-- Account selection arrow -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="›"
+                android:textColor="#64748B"
+                android:textSize="24sp"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- Category selection label -->
+        <TextView
+            android:id="@+id/tvFinanceTransactionCategoryLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Income category"
+            android:textColor="#172B43"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Category selection button -->
+        <LinearLayout
+            android:id="@+id/btnFinanceTransactionCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_finance_card"
+            android:foreground="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:baselineAligned="false">
+
+            <!-- Selected category -->
+            <TextView
+                android:id="@+id/tvFinanceTransactionCategory"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Select category"
+                android:textColor="#64748B"
+                android:textSize="15sp" />
+
+            <!-- Category selection arrow -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="›"
+                android:textColor="#64748B"
+                android:textSize="24sp"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- Transaction date and time -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false">
+
+            <!-- Date section -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Date"
+                    android:textColor="#172B43"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnFinanceTransactionDate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="52dp"
+                    android:minWidth="0dp"
+                    android:background="@drawable/bg_finance_card"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:text="Select date"
+                    android:textAllCaps="false"
+                    android:textColor="#172B43"
+                    android:textSize="14sp"
+                    tools:text="22 Dec 2026" />
+
+            </LinearLayout>
+
+            <!-- Time section -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Time"
+                    android:textColor="#172B43"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnFinanceTransactionTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="52dp"
+                    android:minWidth="0dp"
+                    android:background="@drawable/bg_finance_card"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:text="Select time"
+                    android:textAllCaps="false"
+                    android:textColor="#172B43"
+                    android:textSize="14sp"
+                    tools:text="1:30 AM" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Optional notes label -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:labelFor="@id/etFinanceTransactionNotes"
+            android:text="Notes (optional)"
+            android:textColor="#172B43"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Transaction notes input -->
+        <EditText
+            android:id="@+id/etFinanceTransactionNotes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="80dp"
+            android:background="@drawable/bg_finance_card"
+            android:gravity="top|start"
+            android:hint="Add a note..."
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLength="250"
+            android:maxLines="5"
+            android:padding="16dp"
+            android:saveEnabled="false"
+            android:textColor="#172B43"
+            android:textColorHint="#64748B"
+            android:textSize="15sp" />
+
+        <!-- Save transaction button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFinanceSaveTransaction"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="20dp"
+            android:text="Save income"
+            android:textAllCaps="false"
+            android:textColor="@color/finance_text_white"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:enabled="false"
+            android:alpha="0.5"
+            app:backgroundTint="#127651"
+            app:cornerRadius="14dp"
+            app:elevation="0dp" />
+
+    </LinearLayout>
+
+</ScrollView>

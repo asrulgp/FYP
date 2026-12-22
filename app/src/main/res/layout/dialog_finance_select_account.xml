@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/finance_surface"
+    android:padding="20dp">
+
+    <!-- Selection Title -->
+    <TextView
+        android:id="@+id/tvFinanceDialogTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Select bank"
+        android:textColor="#172B45"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <!-- Search Field -->
+    <EditText
+        android:id="@+id/etFinanceSearchAccount"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_finance_card"
+        android:hint="Search bank"
+        android:inputType="text"
+        android:imeOptions="actionSearch"
+        android:maxLines="1"
+        android:paddingHorizontal="16dp"
+        android:textColor="#172B45"
+        android:textColorHint="#64748B"
+        android:textSize="15sp" />
+
+    <!-- Scrollable Account List -->
+    <ListView
+        android:id="@+id/lvFinanceAccountList"
+        android:layout_width="match_parent"
+        android:layout_height="320dp"
+        android:layout_marginTop="12dp"
+        android:divider="#EEF1F5"
+        android:dividerHeight="1dp"
+        android:scrollbars="vertical" />
+
+    <!-- Empty Search Result -->
+    <TextView
+        android:id="@+id/tvFinanceNoResults"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:layout_marginBottom="24dp"
+        android:gravity="center"
+        android:text="No results found"
+        android:textColor="#64748B"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
+</LinearLayout>

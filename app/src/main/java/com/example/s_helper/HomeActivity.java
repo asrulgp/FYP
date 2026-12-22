@@ -27,6 +27,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.s_helper.finance.FinancialManagementActivity;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONException;
@@ -39,22 +41,15 @@ import java.util.Locale;
 public class HomeActivity extends AppCompatActivity {
 
     // Bottom navigation
-
-    TextView navHome, navTimetable, navTasks;
-    TextView navCalendar, navProfile;
+    TextView navHome, navTimetable, navTasks, navCalendar, navFinance, navProfile;
 
     // Student information
-
-    TextView tvGreeting, tvStudentName;
-    TextView tvTodayDate;
+    TextView tvGreeting, tvStudentName, tvTodayDate;
 
     // Assignment summary
-
-    TextView tvTotal, tvCompleted;
-    TextView tvInProgress, tvOverdue;
+    TextView tvTotal, tvCompleted, tvInProgress, tvOverdue;
 
     // Assignment reminder
-
     LinearLayout layoutUrgentAssignment;
 
     TextView tvUrgentStatus;
@@ -108,13 +103,10 @@ public class HomeActivity extends AppCompatActivity {
         // Connect bottom navigation
 
         navHome = findViewById(R.id.navHome);
-
         navTimetable = findViewById(R.id.navTimetable);
-
         navTasks = findViewById(R.id.navTasks);
-
         navCalendar = findViewById(R.id.navCalendar);
-
+        navFinance = findViewById(R.id.navFinance);
         navProfile = findViewById(R.id.navProfile);
 
         // Connect student information
@@ -241,6 +233,16 @@ public class HomeActivity extends AppCompatActivity {
                     public void onClick(View v) {
 
                         startActivity(new Intent(HomeActivity.this, AcademicCalendarActivity.class));
+                    }
+                });
+
+        // Finance navigation
+        navFinance.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(HomeActivity.this,
+                                FinancialManagementActivity.class));
                     }
                 });
 

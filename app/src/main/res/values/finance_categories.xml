@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Income categories -->
+    <string-array name="finance_income_categories">
+
+        <item>Family Allowance</item>
+        <item>Salary &amp; Wages</item>
+        <item>Scholarship</item>
+        <item>Financial Aid</item>
+        <item>Business &amp; Freelance</item>
+        <item>Internship Allowance</item>
+        <item>Gifts</item>
+        <item>Others</item>
+
+    </string-array>
+
+</resources>

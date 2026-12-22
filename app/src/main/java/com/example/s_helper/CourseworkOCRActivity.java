@@ -226,7 +226,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         }
     }
 
-    // One assessment row from the SPMP result table.
+    // One assessment row from the PB result table.
     private static class AssessmentRecord {
 
         String assessmentName;
@@ -248,7 +248,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         }
     }
 
-    // Header positions used to identify the repeated SPMP assessment tables.
+    // Header positions used to identify the repeated PB assessment tables.
     private static class AssessmentHeader {
 
         ArrayList<Float> markerYs = new ArrayList<>();
@@ -263,7 +263,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
             if (markerYs.isEmpty()) return 0f;
 
-            // Use the median instead of the average. The SPMP header wraps
+            // Use the median instead of the average. The PB header wraps
             // into several lines, so one OCR box can sit lower than the rest.
             ArrayList<Float> sorted = new ArrayList<>(markerYs);
             Collections.sort(sorted);
@@ -497,7 +497,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
                 Toast.makeText(
                         this,
-                        "Please select an SPMP semester first.",
+                        "Please select an PB semester first.",
                         Toast.LENGTH_SHORT).show();
 
                 return;
@@ -854,7 +854,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
             score += 4;
 
-            // SPMP values are normally 0-100. Values such as 925 or 1000
+            // PB values are normally 0-100. Values such as 925 or 1000
             // can be valid marks where OCR has dropped the decimal point.
             if (parsed > 100 && parsed <= 1000) {
                 score += 4;
@@ -1157,7 +1157,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         ArrayList<CourseRecord> courses =
                 new ArrayList<>();
 
-        // Detect course codes from the left side of the SPMP screenshot.
+        // Detect course codes from the left side of the PB screenshot.
         // A repeated code is ignored only when it is clearly the same
         // subject/row. This avoids accidentally dropping another subject
         // if OCR reads two different course codes as the same value.
@@ -1169,7 +1169,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
             if (match == null) continue;
 
-            // PMJ SPMP places subject codes in the left subject column.
+            // PB places subject codes in the left subject column.
             // Ignore code-like text from assessment tables and warning text
             // on the right side of the screenshot.
             if (line.bounds.centerX() > imageWidth * 0.40f) {
@@ -1306,7 +1306,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         return sorted.get(middle);
     }
 
-    // The PMJ SPMP layout places "Markah Anda Perolehi" and
+    // The PMJ PB layout places "Markah Anda Perolehi" and
     // "Markah Penuh" in the first two numeric columns. Use their
     // expected horizontal zones when OCR returns a misplaced header box.
     private float getObtainedColumnX(ArrayList<Float> detectedXs) {
@@ -1353,7 +1353,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                 fullMarkers.add(token);
             }
 
-            // ML Kit may misread "JENIS" on the small SPMP header.
+            // ML Kit may misread "JENIS" on the small PB header.
             if (isJenisHeader(token.text)) {
                 jenisMarkers.add(token);
             }
@@ -1386,7 +1386,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
         // Attach the two mark-column headings to their own table.
         // The wider tolerance accommodates OCR boxes that span multiple
-        // lines in the narrow SPMP table headings.
+        // lines in the narrow PB table headings.
         for (OcrToken token : allColumnMarkers) {
 
             AssessmentHeader selected = null;
@@ -1643,7 +1643,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         return name.toString().replaceAll("\\s+", " ").trim();
     }
 
-    // SPMP repeats a warning paragraph above every assessment table.
+    // PB repeats a warning paragraph above every assessment table.
     // OCR can occasionally combine words from that paragraph with a nearby
     // mark row. These terms identify the warning text, not an assessment.
     private boolean isWarningAssessmentLabel(String rawName) {
@@ -1709,7 +1709,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
             return false;
         }
 
-        // Ignore common SPMP table headings.
+        // Ignore common PB table headings.
         String[] ignoredLabels = {
                 "JENIS",
                 "JENISPENILAIAN",
@@ -1820,7 +1820,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
             if (Math.abs(previous.centerY - centerY) <= mergeDistance) {
 
-                // Some SPMP labels wrap across two lines, e.g.
+                // Some PB labels wrap across two lines, e.g.
                 // "PROBLEM BASED" + "ASSIGNMENT 1".
                 if (!normalizeOCRToken(previous.name)
                         .contains(normalizeOCRToken(text))) {
@@ -2193,7 +2193,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     }
 
     // Find the subject whose left-side course-code row is closest to
-    // this assessment row. In the SPMP layout, each subject's assessment
+    // this assessment row. In the PB layout, each subject's assessment
     // table is horizontally aligned with its course record on the left.
     private CourseRecord findNearestCourseForAssessmentY(
             ArrayList<CourseRecord> courses,
@@ -2289,7 +2289,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         float globalFullX =
                 getFullMarksColumnX(allFullXs);
 
-        // Course rows are sorted top-to-bottom. Each SPMP assessment table
+        // Course rows are sorted top-to-bottom. Each PB assessment table
         // is bounded by its own header and the next table header, not by the
         // vertical position of the course-code text in the left column.
         ArrayList<CourseRecord> sortedCourses =
@@ -2494,7 +2494,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     private void showOCRStatus() {
         String semester = getSelectedSemester();
         if (semester.isEmpty()) {
-            tvCourseworkOCRStatus.setText("Select an SPMP semester.");
+            tvCourseworkOCRStatus.setText("Select an PB semester.");
             return;
         }
         int total = detectedSubjects.size();
@@ -2513,7 +2513,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                     + "\nTap a subject to view or edit its marks.");
         } else {
             tvCourseworkOCRStatus.setText("No saved coursework • " + semester
-                    + "\nUpload an SPMP screenshot to get started.");
+                    + "\nUpload a PB screenshot to get started.");
         }
     }
 
@@ -2525,7 +2525,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         }
         tvCourseworkOCRHeading.setText(processingCoursework ? "Extracting subjects…"
                 : reviewingCoursework ? "Review Subjects" : "Your Coursework");
-        tvEmptyCourseworkOCR.setText(processingCoursework ? "Reading your SPMP screenshot…"
+        tvEmptyCourseworkOCR.setText(processingCoursework ? "Reading your PB screenshot…"
                 : reviewingCoursework ? "No subjects found. Add a subject or try another screenshot."
                 : "No confirmed subjects for this semester yet.");
         reviewFooter.setVisibility(processingCoursework ? View.GONE : View.VISIBLE);
@@ -2534,7 +2534,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                 && !detectedSubjects.isEmpty() ? View.VISIBLE : View.GONE);
         btnConfirmSubjects.setText(hasSavedCoursework ? "Save Changes" : "Confirm Subjects");
         btnUploadCoursework.setText(hasSavedCoursework || reviewingCoursework
-                ? "Upload New Screenshot" : "Upload SPMP Screenshot");
+                ? "Upload New Screenshot" : "Upload PB Screenshot");
         if (resultAdapter != null) {
             resultAdapter.notifyDataSetChanged();
         }
@@ -2596,7 +2596,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     // SEMESTER STORAGE HELPERS
     // =========================================
 
-    // Return the semester selected specifically for this SPMP upload.
+    // Return the semester selected specifically for this PB upload.
     // This is intentionally separate from TimetableActivity's current semester.
 
     private String getSelectedSemester() {
@@ -2780,7 +2780,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         selectorCard.setLayoutParams(cardParams);
 
         TextView label = new TextView(this);
-        label.setText("SPMP Semester");
+        label.setText("PB Semester");
         label.setTextColor(0xFF172B45);
         label.setTextSize(13);
         label.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -2901,7 +2901,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                             new AlertDialog.Builder(
                                     CourseworkOCRActivity.this)
 
-                                    .setTitle("Change SPMP Semester?")
+                                    .setTitle("Change PB Semester?")
 
                                     .setMessage(
                                             "Unsaved changes will be discarded. Your previously confirmed coursework will remain saved. Continue?")
@@ -2990,7 +2990,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
 
     // =========================================
-    // LOAD SUBJECTS FROM THE SELECTED SPMP SEMESTER TIMETABLE
+    // LOAD SUBJECTS FROM THE SELECTED PB SEMESTER TIMETABLE
     // =========================================
 
     private String getSemesterTimetableKey(String semester) {
@@ -3010,14 +3010,14 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                         MODE_PRIVATE);
 
         // Read the timetable saved for the same semester selected
-        // for the SPMP coursework results.
+        // for the PB coursework results.
         String timetable =
                 timetablePreferences.getString(
                         getSemesterTimetableKey(semester),
                         "");
 
         // Support older saved data only when the current timetable
-        // semester matches the selected SPMP semester.
+        // semester matches the selected PB semester.
         if ((timetable == null || timetable.trim().isEmpty())
                 && semester.equals(
                 timetablePreferences.getString(
@@ -3102,7 +3102,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
             new AlertDialog.Builder(this)
                     .setTitle("Semester Not Selected")
                     .setMessage(
-                            "Please select the SPMP semester first.")
+                            "Please select the PB semester first.")
                     .setPositiveButton("OK", null)
                     .show();
 
@@ -3823,7 +3823,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
             SharedPreferences.Editor editor =
                     academicPreferences.edit();
 
-            // Always save the subjects under the selected SPMP semester.
+            // Always save the subjects under the selected PB semester.
             editor.putString(
                     getSemesterConfirmedSubjectsKey(semester),
                     subjectArray.toString());
@@ -3834,7 +3834,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
             // Update legacy shared data only if this is also the
             // currently selected timetable semester. This prevents
-            // historical SPMP uploads from replacing current subjects.
+            // historical PB uploads from replacing current subjects.
             if (semester.equals(getCurrentTimetableSemester())) {
 
                 editor.putString(

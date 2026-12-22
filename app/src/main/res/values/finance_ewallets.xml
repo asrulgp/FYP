@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- E-wallet selection list -->
+    <string-array name="finance_ewallet_list">
+        <item>Boost</item>
+        <item>GrabPay</item>
+        <item>Setel</item>
+        <item>ShopeePay</item>
+        <item>Touch \'n Go eWallet (TNG)</item>
+    </string-array>
+
+</resources>

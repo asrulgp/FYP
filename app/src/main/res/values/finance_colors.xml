@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Main colours -->
+    <color name="finance_primary">#164E91</color>
+    <color name="finance_background">#F5F7FB</color>
+    <color name="finance_surface">#FFFFFF</color>
+    <color name="finance_border">#E7EBF0</color>
+
+    <!-- Text colours -->
+    <color name="finance_text_primary">#14263D</color>
+    <color name="finance_text_secondary">#718096</color>
+    <color name="finance_text_white">#FFFFFF</color>
+
+    <!-- Transaction colours -->
+    <color name="finance_income">#16805B</color>
+    <color name="finance_expense">#C04D4D</color>
+    <color name="finance_transfer">#2866A8</color>
+
+    <!-- Soft background colours -->
+    <color name="finance_income_light">#E4F3EB</color>
+    <color name="finance_expense_light">#FCEBEC</color>
+    <color name="finance_transfer_light">#E7EFFB</color>
+    <color name="finance_neutral_light">#E9EDF3</color>
+
+    <!-- Account colours -->
+    <color name="finance_bank">#D9A31D</color>
+    <color name="finance_bank_light">#FFF4D3</color>
+    <color name="finance_wallet">#1672C9</color>
+    <color name="finance_wallet_light">#E5F0FF</color>
+    <color name="finance_cash">#23845B</color>
+    <color name="finance_cash_light">#E4F3EB</color>
+
+    <!-- Navigation colours -->
+    <color name="finance_nav_active">#164E91</color>
+    <color name="finance_nav_inactive">#718096</color>
+    <color name="finance_nav_active_bg">#E6EFFB</color>
+
+</resources>

@@ -39,7 +39,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="SPMP Coursework"
+                android:text="PB Coursework"
                 android:textSize="19sp"
                 android:textStyle="bold"
                 android:textColor="#FFFFFF" />
@@ -81,7 +81,7 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:backgroundTint="#0866DC"
-            android:text="Upload SPMP Screenshot"
+            android:text="Upload PB Screenshot"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="14sp" />

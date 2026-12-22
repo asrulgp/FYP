@@ -1048,7 +1048,7 @@ public class CGPAActivity extends AppCompatActivity {
     }
 
 
-    // Choose subject from confirmed SPMP OCR results
+    // Choose subject from confirmed PB OCR results
     // If no OCR results exist, use timetable as fallback.
 
     private void chooseTimetableSubject(
@@ -1078,7 +1078,7 @@ public class CGPAActivity extends AppCompatActivity {
                     this,
                     "No confirmed subjects found for Semester "
                             + selectedSemester
-                            + ". Please confirm SPMP results first.",
+                            + ". Please confirm PB results first.",
                     Toast.LENGTH_LONG
             ).show();
 
@@ -1096,7 +1096,7 @@ public class CGPAActivity extends AppCompatActivity {
                 );
 
         String dialogTitle = fromOCR
-                ? "Choose SPMP Subject"
+                ? "Choose PB Subject"
                 : "Choose Timetable Subject";
 
         new AlertDialog.Builder(this)
@@ -1131,7 +1131,7 @@ public class CGPAActivity extends AppCompatActivity {
                 .show();
     }
 
-    // Retrieve confirmed subjects from SPMP Coursework OCR
+    // Retrieve confirmed subjects from PB Coursework OCR
 
     private LinkedHashMap<String, String>
     getConfirmedOCRSubjects() {
@@ -1190,7 +1190,7 @@ public class CGPAActivity extends AppCompatActivity {
 
             android.util.Log.e(
                     "CGPAActivity",
-                    "Unable to retrieve SPMP subjects",
+                    "Unable to retrieve PB subjects",
                     e);
         }
 

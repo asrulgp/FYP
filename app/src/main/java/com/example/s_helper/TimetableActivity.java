@@ -95,6 +95,12 @@ public class TimetableActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_timetable);
+
+        // Use dark status bar icons on a light background
+        androidx.core.view.WindowCompat
+                .getInsetsController(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightStatusBars(true);
+
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
@@ -142,8 +148,9 @@ public class TimetableActivity extends AppCompatActivity {
     private void setupSemesterSelector() {
         spinnerSemester = findViewById(R.id.spinnerSemester);
         ArrayList<String> semesterOptions = getSemesterOptions();
+        // Apply custom semester text appearance
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, semesterOptions);
+                R.layout.item_timetable_semester, semesterOptions);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerSemester.setAdapter(adapter);
         String savedSemester = preferences.getString("selectedSemester", "");
@@ -433,7 +440,7 @@ public class TimetableActivity extends AppCompatActivity {
                         tvStatus.setTextColor(Color.parseColor("#26965D"));
                     } else {
                         tvStatus.setText("Raw text extracted. Correct the format before confirming.");
-                        tvStatus.setTextColor(Color.parseColor("#D89024"));
+                        tvStatus.setTextColor(Color.parseColor("#92400E"));
                     }
                     btnConfirm.setEnabled(true);
                 }

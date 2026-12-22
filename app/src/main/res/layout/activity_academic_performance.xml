@@ -238,7 +238,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Upload SPMP Results"
+                        android:text="Upload PB Results"
                         android:textColor="#172B45"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -247,7 +247,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="Extract results using OCR"
+                        android:text="Extract PB marks from a screenshot"
                         android:textColor="#65758B"
                         android:textSize="11sp" />
 

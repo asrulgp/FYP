@@ -42,4 +42,5 @@ dependencies {
     androidTestImplementation(libs.ext.junit)
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("androidx.biometric:biometric:1.4.0")
 }

@@ -44,15 +44,12 @@
             android:name=".TaskActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-
         <activity
             android:name=".FinalResultActivity"
             android:exported="false" />
-
         <activity
             android:name=".SemesterHistoryActivity"
             android:exported="false" />
-
         <activity
             android:name=".AcademicCalendarActivity"
             android:exported="false" />
@@ -98,15 +95,18 @@
         <receiver
             android:name=".AcademicReminderReceiver"
             android:exported="false">
-
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
-
         </receiver>
+
+        <activity
+            android:name=".finance.FinancialManagementActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>
