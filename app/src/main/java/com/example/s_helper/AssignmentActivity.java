@@ -1,4 +1,3 @@
-
 package com.example.s_helper;
 
 import android.app.DatePickerDialog;
@@ -52,6 +51,19 @@ public class AssignmentActivity extends AppCompatActivity {
     ArrayList<String> courseCodes = new ArrayList<>();
 
     SharedPreferences preferences;
+    private String ownerUid;
+    private boolean saving;
+    private SharedPreferences timetablePreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener timetableListener =
+            (prefs, key) -> {
+                if (("timetable".equals(key) || TimetableStore.SYNC_VERSION.equals(key))
+                        && !this.isEditing && !saving && spinnerSubject != null
+                        && spinnerSubject.getSelectedItemPosition() == 0
+                        && AssignmentStore.isCurrent(ownerUid)) {
+                    loadSubjects();
+                    selectSubject(0);
+                }
+            };
 
     String assignmentId;
 
@@ -141,8 +153,16 @@ public class AssignmentActivity extends AppCompatActivity {
 
         // Connect local assignment storage
 
-        preferences = getSharedPreferences(
-                "AssignmentData", MODE_PRIVATE);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) {
+            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        AssignmentStore.start(this);
+        TimetableStore.start(this);
+        preferences = AssignmentStore.preferences(this);
+        timetablePreferences = TimetableStore.preferences(this);
 
         // Check whether adding or editing
 
@@ -333,6 +353,28 @@ public class AssignmentActivity extends AppCompatActivity {
     }
 
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!AssignmentStore.isCurrent(ownerUid) || timetablePreferences == null) {
+            finish();
+            return;
+        }
+        TimetableStore.start(this);
+        timetablePreferences.registerOnSharedPreferenceChangeListener(timetableListener);
+        if (!isEditing && !saving && spinnerSubject.getSelectedItemPosition() == 0) {
+            loadSubjects();
+            selectSubject(0);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (timetablePreferences != null)
+            timetablePreferences.unregisterOnSharedPreferenceChangeListener(timetableListener);
+        super.onPause();
+    }
+
     // Retrieve subjects from saved timetable
 
     private void loadSubjects() {
@@ -345,13 +387,7 @@ public class AssignmentActivity extends AppCompatActivity {
 
         courseCodes.add("");
 
-        SharedPreferences timetablePreferences =
-                getSharedPreferences(
-                        "TimetableData", MODE_PRIVATE);
-
-        String timetable =
-                timetablePreferences.getString(
-                        "timetable", "");
+        String timetable = TimetableStore.selectedText(this);
 
         String subject = "";
 
@@ -769,6 +805,7 @@ public class AssignmentActivity extends AppCompatActivity {
 
     private void saveAssignment() {
 
+        if (saving || !AssignmentStore.isCurrent(ownerUid)) return;
         int subjectPosition =
                 spinnerSubject.getSelectedItemPosition();
 
@@ -891,154 +928,51 @@ public class AssignmentActivity extends AppCompatActivity {
                         .toString();
 
         try {
+            JSONObject assignment = new JSONObject();
+            assignment.put("id", isEditing ? assignmentId : UUID.randomUUID().toString());
+            assignment.put("subject", subject);
+            assignment.put("courseCode", courseCode);
+            assignment.put("type", type);
+            assignment.put("title", title);
+            assignment.put("dueDate", getFormattedDate());
+            assignment.put("dueTime", getFormattedTime());
+            assignment.put("deadlineMillis", deadline.getTimeInMillis());
+            assignment.put("notes", notes);
+            assignment.put("reminder", reminder);
 
-            // Retrieve saved assignments
-
-            JSONArray assignmentList =
-                    new JSONArray(
-                            preferences.getString(
-                                    "assignments", "[]"));
-
-            JSONObject assignment;
-
-            if (isEditing) {
-
-                // Find existing assignment
-
-                assignment = null;
-
-                for (int i = 0;
-                     i < assignmentList.length();
-                     i++) {
-
-                    JSONObject object =
-                            assignmentList.getJSONObject(i);
-
-                    if (assignmentId.equals(
-                            object.optString("id"))) {
-
-                        assignment = object;
-
-                        break;
-                    }
-                }
-
-                if (assignment == null) {
-
-                    Toast.makeText(
-                            this,
-                            "Assignment not found",
-                            Toast.LENGTH_SHORT).show();
-
-                    return;
-                }
-
-                // Preserve Completed status
-                // Convert any older unfinished status
-
-                if (!"Completed".equals(
-                        assignment.optString("status"))) {
-
-                    assignment.put(
-                            "status", "In Progress");
-                }
-
-            } else {
-
-                // Create new assignment
-
-                assignment = new JSONObject();
-
-                assignment.put(
-                        "id",
-                        UUID.randomUUID().toString());
-
-                // Default assignment status
-
-                assignment.put(
-                        "status", "In Progress");
-            }
-
-            // Save assignment information
-
-            assignment.put(
-                    "subject", subject);
-
-            assignment.put(
-                    "courseCode", courseCode);
-
-            assignment.put(
-                    "type", type);
-
-            assignment.put(
-                    "title", title);
-
-            assignment.put(
-                    "dueDate", getFormattedDate());
-
-            assignment.put(
-                    "dueTime", getFormattedTime());
-
-            assignment.put(
-                    "deadlineMillis",
-                    deadline.getTimeInMillis());
-
-            assignment.put(
-                    "notes", notes);
-
-            assignment.put(
-                    "reminder", reminder);
-
-            // Only append when adding a new assignment
-
-            if (!isEditing) {
-
-                assignmentList.put(assignment);
-            }
-
-            // Save all assignment records
-
-            preferences.edit()
-
-                    .putString(
-                            "assignments",
-                            assignmentList.toString())
-
-                    .apply();
-            // Schedule or update assignment reminder
-
-            ReminderScheduler.scheduleReminder(
-                    AssignmentActivity.this,
-                    assignment);
-
-            // Display success message
-
-            if (isEditing) {
-
-                Toast.makeText(
-                        this,
-                        "Assignment updated successfully",
-                        Toast.LENGTH_SHORT).show();
-
-            } else {
-
-                Toast.makeText(
-                        this,
-                        "Assignment saved successfully",
-                        Toast.LENGTH_SHORT).show();
-            }
-
-            // Return to previous page
-
-            finish();
+            setSaving(true);
+            AssignmentStore.save(ownerUid, assignment, isEditing)
+                    .addOnCompleteListener(task -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        setSaving(false);
+                        if (!AssignmentStore.isCurrent(ownerUid)) {
+                            finish();
+                            return;
+                        }
+                        if (task.isSuccessful()) {
+                            Toast.makeText(this, isEditing
+                                    ? "Assignment updated and synced"
+                                    : "Assignment saved and synced", Toast.LENGTH_SHORT).show();
+                            finish();
+                        } else {
+                            android.util.Log.e("AssignmentActivity", "Cloud save failed", task.getException());
+                            Toast.makeText(this, "Unable to save. Check your internet connection and try again.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
 
         } catch (JSONException e) {
-
-            Toast.makeText(
-                    this,
-                    "Unable to save assignment",
-                    Toast.LENGTH_SHORT).show();
+            setSaving(false);
+            Toast.makeText(this, "Unable to save assignment", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void setSaving(boolean busy) {
+        saving = busy;
+        btnSaveAssignment.setEnabled(!busy);
+        btnDeleteAssignment.setEnabled(!busy);
+        btnBack.setEnabled(!busy);
+        btnSaveAssignment.setText(busy ? "Syncing..." : (isEditing ? "Save Changes" : "Save Assignment"));
     }
 
 
@@ -1074,88 +1008,25 @@ public class AssignmentActivity extends AppCompatActivity {
     }
 
 
-    // Delete assignment from local storage
-
+    // Delete the assignment on Firestore; the shared cache and reminders update automatically.
     private void deleteAssignment() {
-
-        try {
-
-            String savedAssignments =
-                    preferences.getString(
-                            "assignments", "[]");
-
-            JSONArray assignmentList =
-                    new JSONArray(savedAssignments);
-
-            JSONArray updatedList =
-                    new JSONArray();
-
-            boolean found = false;
-
-            for (int i = 0;
-                 i < assignmentList.length();
-                 i++) {
-
-                JSONObject assignment =
-                        assignmentList.getJSONObject(i);
-
-                // Find selected assignment
-
-                if (assignmentId.equals(
-                        assignment.optString("id"))) {
-
-                    found = true;
-
-                } else {
-
-                    // Keep all other assignments
-
-                    updatedList.put(assignment);
-                }
-            }
-
-            // Check whether assignment exists
-
-            if (!found) {
-
-                Toast.makeText(
-                        this,
-                        "Assignment not found",
-                        Toast.LENGTH_SHORT).show();
-
+        if (saving || !isEditing || !AssignmentStore.isCurrent(ownerUid)) return;
+        setSaving(true);
+        AssignmentStore.delete(ownerUid, assignmentId).addOnCompleteListener(task -> {
+            if (isFinishing() || isDestroyed()) return;
+            setSaving(false);
+            if (!AssignmentStore.isCurrent(ownerUid)) {
+                finish();
                 return;
             }
-
-            // Save updated assignment list
-
-            preferences.edit()
-
-                    .putString(
-                            "assignments",
-                            updatedList.toString())
-
-                    .apply();
-            // Cancel deleted assignment reminder
-
-            ReminderScheduler.cancelReminder(
-                    AssignmentActivity.this,
-                    assignmentId);
-
-            Toast.makeText(
-                    this,
-                    "Assignment deleted successfully",
-                    Toast.LENGTH_SHORT).show();
-
-            // Return to Tasks page
-
-            finish();
-
-        } catch (JSONException e) {
-
-            Toast.makeText(
-                    this,
-                    "Unable to delete assignment",
-                    Toast.LENGTH_SHORT).show();
-        }
+            if (task.isSuccessful()) {
+                Toast.makeText(this, "Assignment deleted and synced", Toast.LENGTH_SHORT).show();
+                finish();
+            } else {
+                android.util.Log.e("AssignmentActivity", "Cloud delete failed", task.getException());
+                Toast.makeText(this, "Unable to delete. Check your connection and try again.",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
     }
 }

@@ -35,9 +35,7 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
     private static final String TAG = "AcademicReminders";
     private static final String ACTION = "com.example.s_helper.ACADEMIC_REMINDER";
     private static final String CHANNEL = "academic_calendar_reminders";
-    private static final String CALENDAR_PREFS = "AcademicCalendarData";
-    private static final String EVENTS_KEY = "confirmed_events";
-    private static final String REMINDER_PREFS = "AcademicReminderData";
+    private static final String REMINDER_PREFS = "AcademicReminderDataV2";
     private static final String SENT_KEY = "sent_event_ids";
     private static final int ALARM_REQUEST = 73101;
     private static final int OPEN_REQUEST = 73102;
@@ -45,7 +43,12 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
 
     @Override public void onReceive(Context context, Intent intent) {
         String action = intent == null ? null : intent.getAction();
-        if (ACTION.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action)
+        if (ACTION.equals(action)) {
+            // Old alarms and alarms from another signed-in account do nothing.
+            if (AssignmentStore.isCurrent(intent.getStringExtra("ownerUid"))) refresh(context);
+            return;
+        }
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
@@ -59,20 +62,25 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
         Context app = context.getApplicationContext();
         AlarmManager alarms = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
         if (alarms == null) return;
+        // Reuse the original alarm identity to cancel previously installed schedules.
+        String owner = AssignmentStore.uid();
         PendingIntent alarm = PendingIntent.getBroadcast(app, ALARM_REQUEST,
-                new Intent(app, AcademicReminderReceiver.class).setAction(ACTION),
+                new Intent(app, AcademicReminderReceiver.class).setAction(ACTION)
+                        .putExtra("ownerUid", owner),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         alarms.cancel(alarm);
+        if (owner == null) { alarm.cancel(); return; }
 
         try {
-            JSONArray events = new JSONArray(app.getSharedPreferences(CALENDAR_PREFS, Context.MODE_PRIVATE)
-                    .getString(EVENTS_KEY, "[]"));
-            SharedPreferences prefs = app.getSharedPreferences(REMINDER_PREFS, Context.MODE_PRIVATE);
+            JSONArray events = new JSONArray(AcademicCalendarStore.preferences(app)
+                    .getString(AcademicCalendarStore.EVENTS_KEY, "[]"));
+            SharedPreferences prefs = AssignmentStore.userPreferences(app, REMINDER_PREFS);
             Set<String> sent = new HashSet<>(prefs.getStringSet(SENT_KEY, new HashSet<String>()));
             long now = System.currentTimeMillis();
             long next = Long.MAX_VALUE;
 
             for (int i = 0; i < events.length(); i++) {
+                if (!AssignmentStore.isCurrent(owner)) return;
                 JSONObject event = events.optJSONObject(i);
                 if (event == null || event.optBoolean("needsReview")) continue;
                 String title = event.optString("title").trim();
@@ -101,8 +109,10 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
                         ? " starts tomorrow" : " starts today") + " (" + displayDate(date.getTime()) + ").";
                 // Save the history first so every Android notification has its own history ID.
                 // In-app reminders remain available even if system notifications are disabled.
-                String historyId = NotificationStore.saveNotification(
-                        app, "Academic Reminder", message, "", false);
+                // Absolute date keeps cloud history meaningful on other devices.
+                String historyMessage = title + " starts on " + displayDate(date.getTime()) + ".";
+                String historyId = NotificationStore.saveEvent(app, owner, "academic|" + id,
+                        "Academic Reminder", historyMessage, "", false, due);
                 if (historyId == null) {
                     Log.w(TAG, "Unable to save academic reminder to history");
                     continue;
@@ -111,10 +121,10 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
                 if (!prefs.edit().putStringSet(SENT_KEY, new HashSet<>(sent)).commit()) {
                     Log.w(TAG, "Unable to persist sent reminder IDs");
                 }
-                postNotification(app, id, message, historyId);
+                if (AssignmentStore.isCurrent(owner)) postNotification(app, owner, id, message, historyId);
             }
             // Keep historical delivery IDs to avoid re-alerting after re-uploading a PDF.
-            if (next != Long.MAX_VALUE) {
+            if (next != Long.MAX_VALUE && AssignmentStore.isCurrent(owner)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm);
                 } else {
@@ -157,7 +167,8 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
         return format.format(date);
     }
 
-    private static boolean postNotification(Context app, String id, String message, String historyId) {
+    private static boolean postNotification(Context app, String owner, String id, String message, String historyId) {
+        if (!AssignmentStore.isCurrent(owner)) return false;
         NotificationManager manager = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return false;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -176,6 +187,7 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
         // Unique intent data prevents simultaneous reminders from sharing their click extras.
         Intent open = new Intent(app, NotificationActivity.class)
                 .setData(Uri.parse("shelper://academic-notification/" + historyId))
+                .putExtra("ownerUid", owner)
                 .putExtra("fromSystemNotification", true)
                 .putExtra("notificationHistoryId", historyId)
                 .putExtra("notificationTitle", "Academic Reminder")
@@ -194,6 +206,7 @@ public class AcademicReminderReceiver extends BroadcastReceiver {
                 .setAutoCancel(true);
         try {
             // Unique tag per event means several events on the same date do not overwrite each other.
+            if (!AssignmentStore.isCurrent(owner)) return false;
             manager.notify("academic:" + id, 73103, builder.build());
             return true;
         } catch (SecurityException e) {

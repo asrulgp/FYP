@@ -87,8 +87,17 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     private Button upload, debug, confirm;
     private final ArrayList<AcademicEvent> currentEvents = new ArrayList<>();
     private boolean confirmed = false;
-    private static final String PREFS = "AcademicCalendarData";
-    private static final String EVENTS_KEY = "confirmed_events";
+    private String ownerUid;
+    private SharedPreferences calendarPreferences;
+    private String loadedRevision;
+    private String awaitingPreviousRevision;
+    private boolean awaitingSnapshot;
+    private boolean saving, editorOpen, confirmationOpen;
+    private final SharedPreferences.OnSharedPreferenceChangeListener calendarListener =
+            (prefs, key) -> {
+                if (AcademicCalendarStore.SYNC_VERSION.equals(key)
+                        || AcademicCalendarStore.SYNC_STATUS.equals(key)) refreshFromCloud();
+            };
     private ProgressBar progress;
     private TextView status, count;
     private LinearLayout eventsLayout, monthlyLayout, reviewLayout;
@@ -102,6 +111,13 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     private boolean reading = false;
     private final ArrayList<AssignmentDeadline> assignmentDeadlines = new ArrayList<>();
     private boolean assignmentReadFailed = false;
+    private SharedPreferences assignmentPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener assignmentListener =
+            (prefs, key) -> {
+                if ((AssignmentStore.KEY.equals(key) || AssignmentStore.SYNC_STATUS.equals(key))
+                        && monthlyLayout != null && monthlyLayout.getVisibility() == View.VISIBLE && !reading
+                        && AssignmentStore.isCurrent(ownerUid)) renderMonth();
+            };
 
     // Monthly overview filters. The calendar grid and selected date remain unchanged.
     private static final String[] MONTH_CATEGORIES = {
@@ -133,12 +149,12 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     }
 
     // Read the same assignment records as TaskActivity. Never copy them into
-    // AcademicCalendarData, so replacing a PDF cannot duplicate or delete tasks.
+    // the calendar document, so replacing a PDF cannot duplicate or delete tasks.
     private void loadAssignmentDeadlines() {
         assignmentDeadlines.clear();
         assignmentReadFailed = false;
         try {
-            String saved = getSharedPreferences("AssignmentData", MODE_PRIVATE)
+            String saved = AssignmentStore.preferences(this)
                     .getString("assignments", "[]");
             JSONArray array = new JSONArray(saved);
             SimpleDateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.ENGLISH);
@@ -168,12 +184,31 @@ public class AcademicCalendarActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (calendarPreferences == null || !AssignmentStore.isCurrent(ownerUid)) {
+            finish();
+            return;
+        }
+        AssignmentStore.start(this);
+        AcademicCalendarStore.start(this);
+        assignmentPreferences = AssignmentStore.preferences(this);
+        assignmentPreferences.registerOnSharedPreferenceChangeListener(assignmentListener);
+        calendarPreferences.registerOnSharedPreferenceChangeListener(calendarListener);
+        refreshFromCloud();
         AcademicReminderReceiver.refresh(this);
         // Refresh after tasks have been added, edited, completed or deleted.
         // Never reload the PDF or overwrite an unconfirmed review draft.
         if (monthlyLayout != null && monthlyLayout.getVisibility() == View.VISIBLE && !reading) {
             renderMonth();
         }
+    }
+
+    @Override protected void onPause() {
+        if (assignmentPreferences != null) {
+            assignmentPreferences.unregisterOnSharedPreferenceChangeListener(assignmentListener);
+        }
+        if (calendarPreferences != null)
+            calendarPreferences.unregisterOnSharedPreferenceChangeListener(calendarListener);
+        super.onPause();
     }
 
     private ArrayList<AssignmentDeadline> assignmentsFor(String date) {
@@ -197,6 +232,14 @@ public class AcademicCalendarActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) {
+            finish();
+            return;
+        }
+        AssignmentStore.start(this);
+        AcademicCalendarStore.start(this);
+        calendarPreferences = AcademicCalendarStore.preferences(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_academic_calendar);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -216,23 +259,34 @@ public class AcademicCalendarActivity extends AppCompatActivity {
         backToCalendar = findViewById(R.id.btnBackToMonthlyCalendar);
         shownMonth.set(Calendar.DAY_OF_MONTH, 1);
         backToCalendar.setOnClickListener(v -> {
+            if (saving || reading) return;
             reviewing = false;
             renderEvents();
             scrollToTop();
         });
         picker = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
-            if (uri != null && !reading) extractPDF(uri);
+            if (uri != null && !reading && !saving && AssignmentStore.isCurrent(ownerUid)) extractPDF(uri);
         });
-        upload.setOnClickListener(v -> picker.launch("application/pdf"));
+        upload.setOnClickListener(v -> {
+            if (!reading && !saving && AssignmentStore.isCurrent(ownerUid)) picker.launch("application/pdf");
+        });
         debug.setOnClickListener(v -> showDebug());
-        findViewById(R.id.btnCalendarBack).setOnClickListener(v -> finish());
+        findViewById(R.id.btnCalendarBack).setOnClickListener(v -> {
+            if (!saving) finish();
+        });
         confirm.setOnClickListener(v -> confirmCalendar());
         loadConfirmedCalendar();
-        if (state != null && state.containsKey("calendar_draft")) {
+        if (state != null && ownerUid.equals(state.getString("calendar_owner"))) {
             try {
-                currentEvents.clear();
-                currentEvents.addAll(decodeEvents(state.getString("calendar_draft", "[]")));
-                confirmed = state.getBoolean("calendar_confirmed", false);
+                if (state.containsKey("calendar_draft") && !state.getBoolean("calendar_confirmed", false)) {
+                    ArrayList<AcademicEvent> restored = decodeEvents(state.getString("calendar_draft", "[]"));
+                    if (!restored.isEmpty()) {
+                        currentEvents.clear();
+                        currentEvents.addAll(restored);
+                        confirmed = false;
+                        loadedRevision = state.getString("calendar_base_revision");
+                    }
+                }
                 reviewing = state.getBoolean("calendar_reviewing", false);
                 selectedDay.setTimeInMillis(state.getLong("calendar_selected_day", selectedDay.getTimeInMillis()));
                 shownMonth.setTimeInMillis(state.getLong("calendar_shown_month", shownMonth.getTimeInMillis()));
@@ -249,6 +303,7 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     }
 
     private void extractPDF(Uri uri) {
+        if (!AssignmentStore.isCurrent(ownerUid) || saving) return;
         reading = true;
         reviewing = true;
         monthlyLayout.setVisibility(View.GONE);
@@ -266,14 +321,14 @@ public class AcademicCalendarActivity extends AppCompatActivity {
             try {
                 Preview preview = readPDF(uri);
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
+                    if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) return;
                     finishReading();
                     showPreview(preview);
                 });
             } catch (Exception e) {
                 android.util.Log.e("AcademicCalendar", "Calendar extraction failed", e);
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
+                    if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) return;
                     finishReading();
                     renderEvents();
                     status.setText("Unable to read PDF. Previous events retained.");
@@ -677,8 +732,8 @@ public class AcademicCalendarActivity extends AppCompatActivity {
         eventsLayout.removeAllViews();
         debug.setVisibility(rawDebug.isEmpty() ? View.GONE : View.VISIBLE);
         confirm.setVisibility(currentEvents.isEmpty() || confirmed ? View.GONE : View.VISIBLE);
-        confirm.setEnabled(!reading && !confirmed && !currentEvents.isEmpty());
-        confirm.setText(confirmed ? "Calendar Saved" : "Confirm Calendar");
+        confirm.setEnabled(!reading && !saving && !confirmed && !currentEvents.isEmpty());
+        confirm.setText(saving ? "Syncing..." : (confirmed ? "Calendar Saved" : "Confirm Calendar"));
         count.setVisibility(currentEvents.isEmpty() ? View.GONE : View.VISIBLE);
         if (currentEvents.isEmpty()) {
             status.setText("Upload a PDF to begin");
@@ -689,7 +744,9 @@ public class AcademicCalendarActivity extends AppCompatActivity {
         upload.setText("Upload Another PDF");
         int review = 0;
         for (AcademicEvent event : currentEvents) if (event.needsReview) review++;
-        status.setText(confirmed ? "Calendar saved · Institution B (Johor)"
+        status.setText(confirmed
+                ? (AcademicCalendarStore.SYNCED.equals(AcademicCalendarStore.syncStatus(this))
+                    ? "Calendar synced · Institution B (Johor)" : "Last synced calendar · Institution B (Johor)")
                 : "Institution B (Johor) · Tap an event to edit.");
         status.setTextColor(confirmed ? GREEN : MUTED);
         int holidays = 0;
@@ -762,7 +819,8 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     }
 
     private void editEvent(AcademicEvent event, boolean adding) {
-        if (reading) return;
+        if (reading || saving || !AssignmentStore.isCurrent(ownerUid)) return;
+        editorOpen = true;
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20), dp(6), dp(20), dp(12));
@@ -806,7 +864,12 @@ public class AcademicCalendarActivity extends AppCompatActivity {
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(adding ? "Add Event" : "Edit Event")
                 .setView(scroll).setNegativeButton("Cancel", null)
                 .setPositiveButton("Save", null).create();
+        dialog.setOnDismissListener(d -> {
+            editorOpen = false;
+            if (confirmed || currentEvents.isEmpty()) refreshFromCloud();
+        });
         dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w -> {
+            if (!AssignmentStore.isCurrent(ownerUid) || saving) { dialog.dismiss(); return; }
             String newTitle = title.getText().toString().trim();
             String newSession = session.getText().toString().trim();
             if (newTitle.isEmpty()) { title.setError("Enter activity name"); return; }
@@ -858,40 +921,114 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     }
 
     private void confirmCalendar() {
-        if (reading || confirmed || currentEvents.isEmpty()) return;
+        if (reading || saving || confirmed || currentEvents.isEmpty()
+                || !AssignmentStore.isCurrent(ownerUid)) return;
         for (AcademicEvent event : currentEvents) {
             if (event.needsReview) {
                 Toast.makeText(this, "Review flagged events before confirming", Toast.LENGTH_LONG).show();
                 return;
             }
         }
-        boolean replacing = getSharedPreferences(PREFS, MODE_PRIVATE).contains(EVENTS_KEY);
-        new AlertDialog.Builder(this).setTitle(replacing ? "Replace Calendar?" : "Confirm Calendar?")
+        boolean replacing = loadedRevision != null;
+        confirmationOpen = true;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(replacing ? "Replace Calendar?" : "Confirm Calendar?")
                 .setMessage(replacing ? "Save these events in place of your existing calendar?"
                         : "Save " + currentEvents.size() + " reviewed events?")
-                .setNegativeButton("Cancel", null).setPositiveButton("Confirm", (d, w) -> saveCalendar()).show();
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Confirm", (d, w) -> saveCalendar()).create();
+        dialog.setOnDismissListener(d -> confirmationOpen = false);
+        dialog.show();
     }
 
     private void saveCalendar() {
+        if (saving || reading || !AssignmentStore.isCurrent(ownerUid)) return;
+        final String json;
         try {
-            String json = encodeEvents(currentEvents);
-            boolean saved = getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(EVENTS_KEY, json).commit();
-            if (!saved) { Toast.makeText(this, "Unable to save calendar", Toast.LENGTH_SHORT).show(); return; }
+            json = encodeEvents(currentEvents);
+        } catch (JSONException e) {
+            Toast.makeText(this, "Unable to prepare calendar", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String expected = loadedRevision;
+        setSaving(true);
+        status.setText("Saving calendar to Firebase...");
+        status.setTextColor(BLUE);
+        AcademicCalendarStore.save(ownerUid, json, expected).addOnCompleteListener(task -> {
+            if (isFinishing() || isDestroyed()) return;
+            setSaving(false);
+            if (!AssignmentStore.isCurrent(ownerUid)) {
+                finish();
+                return;
+            }
+            if (!task.isSuccessful()) {
+                android.util.Log.e("AcademicCalendar", "Calendar save failed", task.getException());
+                status.setText("Not saved. Check your connection and try again.");
+                status.setTextColor(RED);
+                Exception error = task.getException();
+                if (error instanceof com.google.firebase.firestore.FirebaseFirestoreException
+                        && ((com.google.firebase.firestore.FirebaseFirestoreException) error).getCode()
+                        == com.google.firebase.firestore.FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
+                    status.setText("A newer calendar exists. Reload before confirming.");
+                    new AlertDialog.Builder(this)
+                            .setTitle("Calendar changed on another device")
+                            .setMessage("Reload the latest saved calendar? Your unconfirmed changes will be discarded if you reload.")
+                            .setPositiveButton("Reload", (d, w) -> {
+                                awaitingSnapshot = false;
+                                reviewing = false;
+                                loadConfirmedCalendar();
+                            }).setNegativeButton("Keep draft", null).show();
+                } else {
+                    Toast.makeText(this, "Unable to sync calendar", Toast.LENGTH_LONG).show();
+                }
+                return;
+            }
+            // The snapshot listener updates the confirmed account cache and schedules reminders.
+            // Keep the just-confirmed UI if the listener has not caught up yet.
+            loadedRevision = task.getResult();
+            awaitingPreviousRevision = expected;
+            awaitingSnapshot = true;
             confirmed = true;
-            AcademicReminderReceiver.refresh(this);
             reviewing = false;
             renderEvents();
             scrollToTop();
-            Toast.makeText(this, "Calendar saved", Toast.LENGTH_SHORT).show();
-        } catch (JSONException e) {
-            Toast.makeText(this, "Unable to save calendar", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Calendar saved and synced", Toast.LENGTH_SHORT).show();
+            refreshFromCloud();
+        });
+    }
+
+    private void setSaving(boolean busy) {
+        saving = busy;
+        upload.setEnabled(!busy);
+        confirm.setEnabled(!busy && !confirmed && !currentEvents.isEmpty());
+        confirm.setText(busy ? "Syncing..." : "Confirm Calendar");
+        backToCalendar.setEnabled(!busy);
+    }
+
+    private void refreshFromCloud() {
+        if (calendarPreferences == null || !AssignmentStore.isCurrent(ownerUid)
+                || isFinishing() || isDestroyed() || reading || saving || editorOpen || confirmationOpen) return;
+        String cachedRevision = calendarPreferences.getString(AcademicCalendarStore.REVISION, null);
+        if (!confirmed && !currentEvents.isEmpty()) {
+            if (!java.util.Objects.equals(loadedRevision, cachedRevision)) {
+                status.setText("A newer calendar is available. Your unconfirmed changes are kept.");
+                status.setTextColor(ORANGE);
+            }
+            return;
         }
+        if (awaitingSnapshot) {
+            if (java.util.Objects.equals(cachedRevision, awaitingPreviousRevision)) return;
+            awaitingSnapshot = false;
+        }
+        loadConfirmedCalendar();
     }
 
     private void loadConfirmedCalendar() {
+        if (calendarPreferences == null || !AssignmentStore.isCurrent(ownerUid)) return;
         try {
-            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-            ArrayList<AcademicEvent> saved = decodeEvents(prefs.getString(EVENTS_KEY, "[]"));
+            ArrayList<AcademicEvent> saved = decodeEvents(calendarPreferences.getString(
+                    AcademicCalendarStore.EVENTS_KEY, "[]"));
+            loadedRevision = calendarPreferences.getString(AcademicCalendarStore.REVISION, null);
             currentEvents.clear();
             currentEvents.addAll(saved);
             confirmed = !saved.isEmpty();
@@ -940,7 +1077,9 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         try {
-            state.putString("calendar_draft", encodeEvents(currentEvents));
+            state.putString("calendar_owner", ownerUid);
+            state.putString("calendar_base_revision", loadedRevision);
+            if (!confirmed) state.putString("calendar_draft", encodeEvents(currentEvents));
             state.putBoolean("calendar_confirmed", confirmed);
             state.putBoolean("calendar_reviewing", reviewing);
             state.putLong("calendar_selected_day", selectedDay.getTimeInMillis());
@@ -1034,6 +1173,14 @@ public class AcademicCalendarActivity extends AppCompatActivity {
     private void renderMonth() {
         loadAssignmentDeadlines();
         monthlyLayout.removeAllViews();
+        String sync = AcademicCalendarStore.syncStatus(this);
+        if (AcademicCalendarStore.ERROR.equals(sync)) {
+            appendCard(monthlyLayout, label("Unable to sync calendar. Reopen after checking your connection.", 12, RED, false), 8);
+        } else if (!AcademicCalendarStore.hasSnapshot(this)) {
+            appendCard(monthlyLayout, label("Loading calendar from Firebase...", 12, MUTED, false), 8);
+        } else if (!AcademicCalendarStore.SYNCED.equals(sync)) {
+            appendCard(monthlyLayout, label("Showing the last synced calendar.", 12, MUTED, false), 8);
+        }
         LinearLayout card = verticalCard();
         appendCard(monthlyLayout, card, 0);
         LinearLayout header = new LinearLayout(this);

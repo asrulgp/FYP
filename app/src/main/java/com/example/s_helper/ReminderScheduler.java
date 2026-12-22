@@ -1,4 +1,3 @@
-
 package com.example.s_helper;
 
 import android.app.AlarmManager;
@@ -15,232 +14,83 @@ import org.json.JSONObject;
 import org.json.JSONException;
 
 public class ReminderScheduler {
+    private static final long ONE_DAY = 24L * 60 * 60 * 1000;
 
-    // 24 hours in milliseconds
+    public static void scheduleReminder(Context context, JSONObject assignment) {
+        String owner = AssignmentStore.uid();
+        if (owner == null) return;
+        String id = assignment.optString("id");
+        if (id.isEmpty()) return;
 
-    private static final long ONE_DAY =
-            24L * 60 * 60 * 1000;
-
-
-    // Schedule assignment reminder
-
-    public static void scheduleReminder(
-            Context context,
-            JSONObject assignment) {
-
-        String assignmentId =
-                assignment.optString("id");
-
-        long deadline =
-                assignment.optLong("deadlineMillis");
-
-        String status =
-                assignment.optString(
-                        "status", "In Progress");
-
-        long currentTime =
-                System.currentTimeMillis();
-
-        if (assignmentId.isEmpty()) {
-
+        long deadline = assignment.optLong("deadlineMillis");
+        long now = System.currentTimeMillis();
+        if ("Completed".equals(assignment.optString("status"))
+                || deadline <= now || !assignment.optBoolean("reminder", true)) {
+            cancelReminderForOwner(context, owner, id);
             return;
         }
 
-        // Cancel reminder if assignment is completed,
-        // overdue or reminder is disabled
-
-        if ("Completed".equals(status)
-                || deadline <= currentTime) {
-
-            cancelReminder(context, assignmentId);
-
+        SharedPreferences sent = AssignmentStore.userPreferences(context, "ReminderDataV2");
+        if (sent.getBoolean(id + "_" + deadline, false)) {
+            cancelReminderForOwner(context, owner, id);
             return;
         }
 
-        // Check whether reminder was already sent
-
-        SharedPreferences reminderPreferences =
-                context.getSharedPreferences(
-                        "ReminderData",
-                        Context.MODE_PRIVATE);
-
-        String reminderKey =
-                assignmentId + "_" + deadline;
-
-        if (reminderPreferences.getBoolean(
-                reminderKey, false)) {
-
-            cancelReminder(context, assignmentId);
-
+        Intent intent = createReminderIntent(context, owner, id);
+        long reminderTime = deadline - ONE_DAY;
+        if (reminderTime <= now) {
+            cancelReminderForOwner(context, owner, id);
+            context.sendBroadcast(intent);
             return;
         }
 
-        // Calculate reminder time
-
-        long reminderTime =
-                deadline - ONE_DAY;
-
-        // If deadline is less than 24 hours away,
-        // request reminder as soon as possible
-
-        // Send reminder immediately if within 24 hours
-
-        if (reminderTime <= currentTime) {
-
-            cancelReminder(context, assignmentId);
-
-            Intent immediateIntent =
-                    createReminderIntent(
-                            context, assignmentId);
-
-            context.sendBroadcast(immediateIntent);
-
-            return;
-        }
-
-        // Connect Android AlarmManager
-
-        AlarmManager alarmManager =
-                (AlarmManager) context.getSystemService(
-                        Context.ALARM_SERVICE);
-
-        if (alarmManager == null) {
-
-            return;
-        }
-
-        // Create unique reminder
-
-        Intent intent =
-                createReminderIntent(
-                        context, assignmentId);
-
-        PendingIntent pendingIntent =
-                PendingIntent.getBroadcast(
-                        context,
-                        0,
-                        intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT
-                                | PendingIntent.FLAG_IMMUTABLE);
-
-        // Schedule background reminder
-
-        if (Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.M) {
-
-            alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    reminderTime,
-                    pendingIntent);
-
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (manager == null) return;
+        PendingIntent pending = PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminderTime, pending);
         } else {
-
-            alarmManager.set(
-                    AlarmManager.RTC_WAKEUP,
-                    reminderTime,
-                    pendingIntent);
+            manager.set(AlarmManager.RTC_WAKEUP, reminderTime, pending);
         }
-
-        Log.d(
-                "ReminderScheduler",
-                "Reminder scheduled: " + assignmentId);
     }
 
-
-    // Create unique Intent for each assignment
-
-    private static Intent createReminderIntent(
-            Context context,
-            String assignmentId) {
-
-        Intent intent = new Intent(
-                context,
-                ReminderReceiver.class);
-
-        intent.setData(
-                Uri.parse(
-                        "shelper://reminder/"
-                                + Uri.encode(assignmentId)));
-
-        intent.putExtra(
-                "assignmentId",
-                assignmentId);
-
+    private static Intent createReminderIntent(Context context, String owner, String id) {
+        Intent intent = new Intent(context, ReminderReceiver.class);
+        intent.setData(Uri.parse("shelper://reminder/v2/" + Uri.encode(owner) + "/" + Uri.encode(id)));
+        intent.putExtra("ownerUid", owner);
+        intent.putExtra("assignmentId", id);
         return intent;
     }
 
+    public static void cancelReminder(Context context, String assignmentId) {
+        String owner = AssignmentStore.uid();
+        if (owner != null) cancelReminderForOwner(context, owner, assignmentId);
+    }
 
-    // Cancel existing assignment reminder
-
-    public static void cancelReminder(
-            Context context,
-            String assignmentId) {
-
-        AlarmManager alarmManager =
-                (AlarmManager) context.getSystemService(
-                        Context.ALARM_SERVICE);
-
-        Intent intent =
-                createReminderIntent(
-                        context, assignmentId);
-
-        PendingIntent pendingIntent =
-                PendingIntent.getBroadcast(
-                        context,
-                        0,
-                        intent,
-                        PendingIntent.FLAG_NO_CREATE
-                                | PendingIntent.FLAG_IMMUTABLE);
-
-        if (pendingIntent != null) {
-
-            if (alarmManager != null) {
-
-                alarmManager.cancel(pendingIntent);
-            }
-
-            pendingIntent.cancel();
+    public static void cancelReminderForOwner(Context context, String owner, String assignmentId) {
+        if (owner == null || assignmentId == null || assignmentId.isEmpty()) return;
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent pending = PendingIntent.getBroadcast(context, 0,
+                createReminderIntent(context, owner, assignmentId),
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+        if (pending != null) {
+            if (manager != null) manager.cancel(pending);
+            pending.cancel();
         }
     }
 
-
-    // Schedule all existing saved assignments
-
-    public static void scheduleAllReminders(
-            Context context) {
-
-        SharedPreferences preferences =
-                context.getSharedPreferences(
-                        "AssignmentData",
-                        Context.MODE_PRIVATE);
-
-        String savedAssignments =
-                preferences.getString(
-                        "assignments", "[]");
-
+    public static void scheduleAllReminders(Context context) {
+        if (AssignmentStore.uid() == null) return;
         try {
-
-            JSONArray assignmentList =
-                    new JSONArray(savedAssignments);
-
-            for (int i = 0;
-                 i < assignmentList.length();
-                 i++) {
-
-                JSONObject assignment =
-                        assignmentList.getJSONObject(i);
-
-                scheduleReminder(
-                        context,
-                        assignment);
+            JSONArray list = new JSONArray(AssignmentStore.preferences(context)
+                    .getString(AssignmentStore.KEY, "[]"));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject assignment = list.optJSONObject(i);
+                if (assignment != null) scheduleReminder(context, assignment);
             }
-
         } catch (JSONException e) {
-
-            Log.e(
-                    "ReminderScheduler",
-                    "Unable to schedule reminders",
-                    e);
+            Log.e("ReminderScheduler", "Unable to schedule reminders", e);
         }
     }
 }

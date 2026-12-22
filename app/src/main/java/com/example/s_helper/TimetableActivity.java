@@ -63,6 +63,19 @@ public class TimetableActivity extends AppCompatActivity {
     Button[] dayButtons;
     Uri selectedFile;
     SharedPreferences preferences;
+    private String ownerUid;
+    private String loadedRevision;
+    private String awaitingPreviousRevision;
+    private boolean awaitingSnapshot;
+    private boolean saving;
+    private boolean draftDirty;
+    private boolean editingDialog;
+    private boolean semesterDialogOpen;
+    private final SharedPreferences.OnSharedPreferenceChangeListener cloudListener =
+            (prefs, key) -> {
+                if (TimetableStore.SYNC_VERSION.equals(key) || TimetableStore.SYNC_STATUS.equals(key))
+                    refreshFromCloud();
+            };
     ActivityResultLauncher<String[]> filePicker;
     ArrayList<TimetableClass> allClasses = new ArrayList<>();
     String[] days = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"};
@@ -106,9 +119,15 @@ public class TimetableActivity extends AppCompatActivity {
         tvFileName = findViewById(R.id.tvFileName);
         tvStatus = findViewById(R.id.tvStatus);
         etExtractedText = findViewById(R.id.etExtractedText);
-        preferences = getSharedPreferences("TimetableData", MODE_PRIVATE);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) {
+            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        TimetableStore.start(this);
+        preferences = TimetableStore.preferences(this);
         btnConfirm.setEnabled(false);
-        preserveUnassignedLegacyTimetable();
         setupSchedule();
         setupSemesterSelector();
         loadTimetable();
@@ -129,11 +148,19 @@ public class TimetableActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (preferences == null || !AssignmentStore.isCurrent(ownerUid)) {
+            finish();
+            return;
+        }
+        TimetableStore.start(this);
+        preferences.registerOnSharedPreferenceChangeListener(cloudListener);
+        refreshFromCloud();
         liveHandler.removeCallbacks(liveRefresh);
         liveRefresh.run();
     }
 
     @Override protected void onPause() {
+        if (preferences != null) preferences.unregisterOnSharedPreferenceChangeListener(cloudListener);
         liveHandler.removeCallbacks(liveRefresh);
         super.onPause();
     }
@@ -141,6 +168,7 @@ public class TimetableActivity extends AppCompatActivity {
     // Semester selection, including additional semesters for extended studies.
     private void setupSemesterSelector() {
         spinnerSemester = findViewById(R.id.spinnerSemester);
+        spinnerSemester.setOnItemSelectedListener(null);
         ArrayList<String> semesterOptions = getSemesterOptions();
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, semesterOptions);
@@ -156,15 +184,28 @@ public class TimetableActivity extends AppCompatActivity {
                 if (p < 0 || p >= semesterOptions.size()) return;
                 String option = semesterOptions.get(p);
                 if (ADD_MORE_OPTION.equals(option)) {
-                    showAddSemesterDialog(semesterOptions, adapter);
+                    if (draftDirty) {
+                        restoreSemesterSelection(semesterOptions);
+                        new AlertDialog.Builder(TimetableActivity.this)
+                                .setTitle("Switch semester?")
+                                .setMessage("Adding another semester will discard unconfirmed changes if you select it.")
+                                .setPositiveButton("Continue", (d, w) -> showAddSemesterDialog(semesterOptions, adapter))
+                                .setNegativeButton("Cancel", null).show();
+                    } else showAddSemesterDialog(semesterOptions, adapter);
                     return;
                 }
                 String newSemester = p == 0 ? "" : option;
                 if (newSemester.equals(selectedSemester)) return;
-                selectedSemester = newSemester;
-                preferences.edit().putString("selectedSemester", selectedSemester).apply();
-                selectedFile = null;
-                loadTimetable();
+                if (draftDirty) {
+                    restoreSemesterSelection(semesterOptions);
+                    new AlertDialog.Builder(TimetableActivity.this)
+                            .setTitle("Switch semester?")
+                            .setMessage("Unconfirmed changes will be discarded. Confirm your timetable first to save them.")
+                            .setPositiveButton("Switch", (d, w) -> selectSemester(newSemester, p))
+                            .setNegativeButton("Cancel", null).show();
+                } else {
+                    selectSemester(newSemester, p);
+                }
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
@@ -224,6 +265,7 @@ public class TimetableActivity extends AppCompatActivity {
         input.setHint("Enter semester number (e.g. 6)");
         int padding = (int) (16 * getResources().getDisplayMetrics().density);
         input.setPadding(padding, padding, padding, padding);
+        semesterDialogOpen = true;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Add More Semesters")
                 .setMessage("PMJ standard semesters are 1 to 5. Enter 6 or higher if you need an additional semester.")
@@ -251,8 +293,7 @@ public class TimetableActivity extends AppCompatActivity {
                 HashSet<String> extra = new HashSet<>(preferences.getStringSet(
                         EXTRA_SEMESTER_NUMBERS_KEY, new HashSet<String>()));
                 extra.add(String.valueOf(n));
-                preferences.edit().putStringSet(EXTRA_SEMESTER_NUMBERS_KEY, extra)
-                        .putString("selectedSemester", newSemester).apply();
+                preferences.edit().putStringSet(EXTRA_SEMESTER_NUMBERS_KEY, extra).apply();
                 int p = options.indexOf(ADD_MORE_OPTION);
                 if (p < 0) p = options.size();
                 options.add(p, newSemester);
@@ -263,26 +304,18 @@ public class TimetableActivity extends AppCompatActivity {
             });
         });
         dialog.setOnCancelListener(d -> restoreSemesterSelection(options));
+        dialog.setOnDismissListener(d -> semesterDialogOpen = false);
         dialog.show();
     }
 
     private void selectSemester(String semester, int position) {
+        draftDirty = false;
+        awaitingSnapshot = false;
         selectedSemester = semester;
-        preferences.edit().putString("selectedSemester", selectedSemester).apply();
+        TimetableStore.selectSemester(this, selectedSemester);
         selectedFile = null;
         spinnerSemester.setSelection(position, false);
         loadTimetable();
-    }
-
-    private void preserveUnassignedLegacyTimetable() {
-        String oldTimetable = preferences.getString("timetable", "");
-        String oldFilename = preferences.getString("filename", "");
-        String savedSemester = preferences.getString("selectedSemester", "");
-        String archived = preferences.getString("unassigned_legacy_timetable", "");
-        if (savedSemester.isEmpty() && !oldTimetable.isEmpty() && archived.isEmpty()) {
-            preferences.edit().putString("unassigned_legacy_timetable", oldTimetable)
-                    .putString("unassigned_legacy_filename", oldFilename).apply();
-        }
     }
 
     private String getSemesterTimetableKey(String semester) {
@@ -303,7 +336,7 @@ public class TimetableActivity extends AppCompatActivity {
         btnUpload.setText("Upload Timetable");
         btnConfirm.setEnabled(false);
         layoutSchedule.setVisibility(View.GONE);
-        preferences.edit().remove("timetable").remove("filename").apply();
+        // Only the displayed form is cleared. Confirmed cloud records remain unchanged.
     }
 
     private void setupSchedule() {
@@ -333,7 +366,7 @@ public class TimetableActivity extends AppCompatActivity {
             Toast.makeText(this, "Please select an academic semester first", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!extracting) filePicker.launch(new String[]{"application/pdf", "image/*"});
+        if (!extracting && !saving) filePicker.launch(new String[]{"application/pdf", "image/*"});
     }
 
     private String getFileName(Uri uri) {
@@ -368,6 +401,8 @@ public class TimetableActivity extends AppCompatActivity {
 
     // OCR extraction, preserving the original PMJ grid and legend algorithms.
     private void extractText(Uri uri) {
+        if (saving || !AssignmentStore.isCurrent(ownerUid)) return;
+        draftDirty = true;
         extracting = true;
         tvStatus.setText("Extracting timetable...");
         tvStatus.setTextColor(Color.parseColor("#0866DC"));
@@ -665,6 +700,8 @@ public class TimetableActivity extends AppCompatActivity {
     }
 
     private void showClassDialog(TimetableClass timetableClass) {
+        if (saving || extracting || !AssignmentStore.isCurrent(ownerUid)) return;
+        editingDialog = true;
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
@@ -704,8 +741,15 @@ public class TimetableActivity extends AppCompatActivity {
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle(timetableClass == null ? "Add Missing Class" : "Edit Class")
                 .setView(layout).setPositiveButton("Save Changes", null).setNegativeButton("Cancel", null);
-        if (timetableClass != null) builder.setNeutralButton("Delete", (d, w) -> deleteClass(timetableClass));
+        if (timetableClass != null) builder.setNeutralButton("Delete", (d, w) -> {
+            draftDirty = true;
+            deleteClass(timetableClass);
+        });
         AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(d -> {
+            editingDialog = false;
+            if (!draftDirty) refreshFromCloud();
+        });
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String subject = etSubject.getText().toString().trim();
@@ -806,6 +850,7 @@ public class TimetableActivity extends AppCompatActivity {
     }
 
     private void updateTimetableText() {
+        draftDirty = true;
         etExtractedText.setText(buildTimetableText());
         displayDay(selectedDay);
         tvStatus.setText("Changes made. Please confirm timetable.");
@@ -814,76 +859,132 @@ public class TimetableActivity extends AppCompatActivity {
     }
 
     private void confirmTimetable() {
+        if (saving || extracting || !AssignmentStore.isCurrent(ownerUid)) return;
         if (selectedSemester.isEmpty()) {
             Toast.makeText(this, "Please select an academic semester first", Toast.LENGTH_SHORT).show();
             return;
         }
         String timetable = etExtractedText.getText().toString().trim();
         if (timetable.isEmpty()) {
-            Toast.makeText(this, "Timetable cannot be empty", Toast.LENGTH_SHORT).show(); return;
+            Toast.makeText(this, "Timetable cannot be empty", Toast.LENGTH_SHORT).show();
+            return;
         }
         if (!convertToClasses(timetable)) {
-            Toast.makeText(this, "Please correct the timetable information", Toast.LENGTH_SHORT).show(); return;
+            Toast.makeText(this, "Please correct the timetable information", Toast.LENGTH_SHORT).show();
+            return;
         }
-        timetable = buildTimetableText();
-        String filename = tvFileName.getText().toString();
-        preferences.edit().putString(getSemesterTimetableKey(selectedSemester), timetable)
-                .putString(getSemesterFilenameKey(selectedSemester), filename)
-                .putString("selectedSemester", selectedSemester)
-                .putString("timetable", timetable).putString("filename", filename).apply();
-        etExtractedText.setText(timetable);
-        showSchedule(timetable);
-        tvStatus.setText(selectedSemester + " timetable confirmed and saved");
-        tvStatus.setTextColor(Color.parseColor("#26965D"));
-        btnUpload.setText("Replace Timetable");
-        btnConfirm.setEnabled(true);
-        Toast.makeText(this, selectedSemester + " timetable saved successfully", Toast.LENGTH_SHORT).show();
+        final String text = buildTimetableText();
+        final String filename = tvFileName.getText().toString();
+        final String semester = selectedSemester;
+        final String expected = loadedRevision;
+
+        setSaving(true);
+        tvStatus.setText("Saving timetable to Firebase...");
+        tvStatus.setTextColor(Color.parseColor("#0866DC"));
+        TimetableStore.save(ownerUid, semester, filename, text, new ArrayList<>(allClasses), expected)
+                .addOnCompleteListener(task -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    setSaving(false);
+                    if (!AssignmentStore.isCurrent(ownerUid)) {
+                        finish();
+                        return;
+                    }
+                    if (!task.isSuccessful()) {
+                        draftDirty = true;
+                        android.util.Log.e("TimetableActivity", "Timetable save failed", task.getException());
+                        tvStatus.setText("Not saved. Check your connection and try again.");
+                        tvStatus.setTextColor(Color.RED);
+                        Exception error = task.getException();
+                        if (error instanceof com.google.firebase.firestore.FirebaseFirestoreException
+                                && ((com.google.firebase.firestore.FirebaseFirestoreException) error).getCode()
+                                == com.google.firebase.firestore.FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
+                            tvStatus.setText("A newer timetable exists. Reload before confirming.");
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Timetable changed on another device")
+                                    .setMessage("Your unconfirmed draft is still on screen. Reloading will discard it and show the latest saved version.")
+                                    .setPositiveButton("Reload", (d, w) -> {
+                                        draftDirty = false;
+                                        awaitingSnapshot = false;
+                                        refreshFromCloud();
+                                    }).setNegativeButton("Keep draft", null).show();
+                        } else {
+                            Toast.makeText(this, "Unable to sync timetable", Toast.LENGTH_LONG).show();
+                        }
+                        return;
+                    }
+
+                    draftDirty = false;
+                    loadedRevision = task.getResult();
+                    awaitingPreviousRevision = expected;
+                    awaitingSnapshot = true;
+                    etExtractedText.setText(text);
+                    showSchedule(text);
+                    tvStatus.setText(semester + " timetable saved and synced");
+                    tvStatus.setTextColor(Color.parseColor("#26965D"));
+                    btnUpload.setText("Replace Timetable");
+                    Toast.makeText(this, semester + " timetable saved and synced", Toast.LENGTH_SHORT).show();
+                    // The listener may have arrived before the transaction callback.
+                    refreshFromCloud();
+                });
     }
 
-    private boolean offerLegacyTimetableAssignment() {
-        if (preferences.getBoolean("legacy_timetable_assigned", false)
-                || preferences.getBoolean("legacy_timetable_declined", false)
-                || preferences.getBoolean("legacy_timetable_prompted", false)) return false;
-        String legacy = preferences.getString("unassigned_legacy_timetable", "");
-        if (legacy.isEmpty()) return false;
-        String filename = preferences.getString("unassigned_legacy_filename", "previous timetable");
-        preferences.edit().putBoolean("legacy_timetable_prompted", true).apply();
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Assign Existing Timetable?")
-                .setMessage("A previously saved timetable (" + filename + ") was found. Is it for " + selectedSemester + "?")
-                .setPositiveButton("Yes, assign", (d, w) -> {
-                    preferences.edit().putString(getSemesterTimetableKey(selectedSemester), legacy)
-                            .putString(getSemesterFilenameKey(selectedSemester), filename)
-                            .putBoolean("legacy_timetable_assigned", true)
-                            .remove("unassigned_legacy_timetable").remove("unassigned_legacy_filename").apply();
-                    loadTimetable();
-                }).setNegativeButton("No, upload new", (d, w) -> {
-                    preferences.edit().putBoolean("legacy_timetable_declined", true)
-                            .remove("unassigned_legacy_timetable").remove("unassigned_legacy_filename")
-                            .remove("timetable").remove("filename").apply();
-                    clearDisplayedTimetable("No timetable saved for " + selectedSemester);
-                }).create();
-        dialog.setOnCancelListener(d -> preferences.edit().remove("legacy_timetable_prompted").apply());
-        dialog.show();
-        return true;
+    private void setSaving(boolean busy) {
+        saving = busy;
+        btnConfirm.setEnabled(!busy);
+        btnUpload.setEnabled(!busy);
+        btnBack.setEnabled(!busy);
+        btnAddClass.setEnabled(!busy);
+        spinnerSemester.setEnabled(!busy);
+        etExtractedText.setEnabled(!busy);
+    }
+
+    private void refreshFromCloud() {
+        if (preferences == null || !AssignmentStore.isCurrent(ownerUid)
+                || isFinishing() || isDestroyed() || saving || extracting || semesterDialogOpen || editingDialog) return;
+        String cachedRevision = preferences.getString(TimetableStore.revisionKey(selectedSemester), null);
+
+        if (draftDirty) {
+            if (!java.util.Objects.equals(loadedRevision, cachedRevision)) {
+                tvStatus.setText("A newer timetable is available. Your unconfirmed changes are kept.");
+                tvStatus.setTextColor(Color.parseColor("#D89024"));
+            }
+            return;
+        }
+
+        if (awaitingSnapshot) {
+            if (java.util.Objects.equals(cachedRevision, awaitingPreviousRevision)) return;
+            awaitingSnapshot = false;
+        }
+
+        // Rebuild semester options so extra semesters saved on another device appear.
+        setupSemesterSelector();
+        loadTimetable();
     }
 
     private void loadTimetable() {
+        draftDirty = false;
+        loadedRevision = preferences.getString(TimetableStore.revisionKey(selectedSemester), null);
         if (selectedSemester == null || selectedSemester.isEmpty()) {
-            clearDisplayedTimetable("Select an academic semester"); return;
+            clearDisplayedTimetable(TimetableStore.hasSnapshot(this)
+                    ? "Select an academic semester" : "Connecting to Firebase. Select a semester.");
+            return;
         }
         String savedTimetable = preferences.getString(getSemesterTimetableKey(selectedSemester), "");
         String savedFilename = preferences.getString(getSemesterFilenameKey(selectedSemester), "");
+        String sync = TimetableStore.syncStatus(this);
         if (savedTimetable.isEmpty()) {
-            if (offerLegacyTimetableAssignment()) return;
-            clearDisplayedTimetable("No timetable saved for " + selectedSemester); return;
+            String message;
+            if (TimetableStore.ERROR.equals(sync)) message = "Unable to sync timetable. Check connection and reopen.";
+            else if (!TimetableStore.hasSnapshot(this)) message = "Loading " + selectedSemester + " from Firebase...";
+            else message = "No timetable saved for " + selectedSemester;
+            clearDisplayedTimetable(message);
+            return;
         }
-        preferences.edit().putString("timetable", savedTimetable).putString("filename", savedFilename)
-                .putString("selectedSemester", selectedSemester).apply();
         etExtractedText.setText(savedTimetable);
         tvFileName.setText(savedFilename);
         showSchedule(savedTimetable);
-        tvStatus.setText(selectedSemester + " timetable loaded");
-        tvStatus.setTextColor(Color.parseColor("#26965D"));
+        tvStatus.setText(selectedSemester + (TimetableStore.SYNCED.equals(sync) ? " timetable synced" : " timetable (last synced copy)"));
+        tvStatus.setTextColor(Color.parseColor(TimetableStore.SYNCED.equals(sync) ? "#26965D" : "#65758B"));
         btnUpload.setText("Replace Timetable");
         btnConfirm.setEnabled(true);
     }

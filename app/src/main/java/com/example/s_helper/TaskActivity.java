@@ -1,4 +1,3 @@
-
 package com.example.s_helper;
 
 import android.os.Bundle;
@@ -39,6 +38,14 @@ public class TaskActivity extends AppCompatActivity {
     ListView lvAssignments;
 
     SharedPreferences preferences;
+    private String ownerUid;
+    private final java.util.Set<String> pendingStatus = new java.util.HashSet<>();
+    private final SharedPreferences.OnSharedPreferenceChangeListener assignmentListener =
+            (prefs, key) -> {
+                if (AssignmentStore.KEY.equals(key) || AssignmentStore.SYNC_STATUS.equals(key)) {
+                    if (AssignmentStore.isCurrent(ownerUid)) refreshAssignments();
+                }
+            };
 
     ArrayList<AssignmentClass> allAssignments =
             new ArrayList<>();
@@ -123,8 +130,14 @@ public class TaskActivity extends AppCompatActivity {
 
         // Connect local assignment storage
 
-        preferences = getSharedPreferences(
-                "AssignmentData", MODE_PRIVATE);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) {
+            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        AssignmentStore.start(this);
+        preferences = AssignmentStore.preferences(this);
 
         // Add assignment button
 
@@ -189,11 +202,24 @@ public class TaskActivity extends AppCompatActivity {
     protected void onResume() {
 
         super.onResume();
+        if (!AssignmentStore.isCurrent(ownerUid) || preferences == null) {
+            finish();
+            return;
+        }
+        AssignmentStore.start(this);
+        preferences.registerOnSharedPreferenceChangeListener(assignmentListener);
+        refreshAssignments();
+    }
 
+    @Override
+    protected void onPause() {
+        if (preferences != null) preferences.unregisterOnSharedPreferenceChangeListener(assignmentListener);
+        super.onPause();
+    }
+
+    private void refreshAssignments() {
         loadAssignments();
-
         updateSummary();
-
         displayAssignments();
     }
 
@@ -212,33 +238,6 @@ public class TaskActivity extends AppCompatActivity {
 
             JSONArray assignmentList =
                     new JSONArray(savedAssignments);
-            // Convert old Pending assignments to In Progress
-
-            boolean updated = false;
-
-            for (int i = 0; i < assignmentList.length(); i++) {
-
-                JSONObject object =
-                        assignmentList.getJSONObject(i);
-
-                if ("Pending".equals(
-                        object.optString("status", "Pending"))) {
-
-                    object.put("status", "In Progress");
-
-                    updated = true;
-                }
-            }
-
-            if (updated) {
-
-                preferences.edit()
-                        .putString(
-                                "assignments",
-                                assignmentList.toString())
-                        .apply();
-            }
-
             for (int i = 0;
                  i < assignmentList.length();
                  i++) {
@@ -396,7 +395,8 @@ public class TaskActivity extends AppCompatActivity {
                 selectedFilter
                         + " Assignments ("
                         + filteredAssignments.size()
-                        + ")");
+                        + ")" + (AssignmentStore.SYNCED.equals(AssignmentStore.syncStatus(this))
+                        ? "" : " · Cached"));
 
         // Update selected filter button colour
 
@@ -412,9 +412,14 @@ public class TaskActivity extends AppCompatActivity {
 
             if (allAssignments.isEmpty()) {
 
-                tvNoAssignments.setText(
-                        "No assignments yet.\n"
-                                + "Add your first assignment.");
+                String state = AssignmentStore.syncStatus(this);
+                if (AssignmentStore.ERROR.equals(state)) {
+                    tvNoAssignments.setText("Unable to sync assignments. Check your connection and reopen Tasks.");
+                } else if (!AssignmentStore.hasSnapshot(this)) {
+                    tvNoAssignments.setText("Waiting for Firebase. Connect to the internet to load assignments.");
+                } else {
+                    tvNoAssignments.setText("No assignments yet.\nAdd your first assignment.");
+                }
 
             } else {
 
@@ -459,54 +464,11 @@ public class TaskActivity extends AppCompatActivity {
                                     AssignmentClass assignment,
                                     String newStatus) {
 
-                                boolean saved =
-                                        saveAssignmentStatus(
-                                                assignment,
-                                                newStatus);
-
-                                if (saved) {
-
-                                    updateSummary();
-
-                                    Toast.makeText(
-                                                    TaskActivity.this,
-                                                    "Status updated",
-                                                    Toast.LENGTH_SHORT)
-                                            .show();
-
-                                    if (!selectedFilter.equals(
-                                            "All")) {
-
-                                        lvAssignments.post(
-                                                new Runnable() {
-
-                                                    @Override
-                                                    public void run() {
-
-                                                        displayAssignments();
-                                                    }
-                                                });
-                                    }
-
-                                } else {
-
-                                    lvAssignments.post(
-                                            new Runnable() {
-
-                                                @Override
-                                                public void run() {
-
-                                                    loadAssignments();
-
-                                                    updateSummary();
-
-                                                    displayAssignments();
-                                                }
-                                            });
-                                }
+                                saveAssignmentStatus(assignment, newStatus);
                             }
                         });
 
+        adapter.setPendingIds(pendingStatus);
         lvAssignments.setAdapter(adapter);
     }
 
@@ -543,61 +505,21 @@ public class TaskActivity extends AppCompatActivity {
 
     // Save assignment progress status
 
-    private boolean saveAssignmentStatus(
-            AssignmentClass assignment,
-            String newStatus) {
-
-        String savedAssignments =
-                preferences.getString(
-                        "assignments", "[]");
-
-        try {
-
-            JSONArray assignmentList =
-                    new JSONArray(savedAssignments);
-
-            for (int i = 0;
-                 i < assignmentList.length();
-                 i++) {
-
-                JSONObject object =
-                        assignmentList.getJSONObject(i);
-
-                if (object.optString("id")
-                        .equals(assignment.id)) {
-
-                    object.put("status", newStatus);
-
-                    preferences.edit()
-                            .putString(
-                                    "assignments",
-                                    assignmentList.toString())
-                            .apply();
-
-                    // Update reminder based on assignment status
-
-                    ReminderScheduler.scheduleReminder(
-                            TaskActivity.this,
-                            object);
-
-                    return true;
-                }
-            }
-
-            Toast.makeText(
-                    this,
-                    "Assignment not found",
-                    Toast.LENGTH_SHORT).show();
-
-        } catch (JSONException e) {
-
-            Toast.makeText(
-                    this,
-                    "Unable to update status",
-                    Toast.LENGTH_SHORT).show();
-        }
-
-        return false;
+    private void saveAssignmentStatus(AssignmentClass assignment, String newStatus) {
+        if (!AssignmentStore.isCurrent(ownerUid) || !pendingStatus.add(assignment.id)) return;
+        AssignmentStore.updateStatus(ownerUid, assignment.id, newStatus)
+                .addOnCompleteListener(task -> {
+                    pendingStatus.remove(assignment.id);
+                    if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) return;
+                    if (task.isSuccessful()) {
+                        Toast.makeText(this, "Status synced", Toast.LENGTH_SHORT).show();
+                    } else {
+                        android.util.Log.e("TaskActivity", "Status sync failed", task.getException());
+                        Toast.makeText(this, "Unable to sync status. Check your internet connection.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                    refreshAssignments();
+                });
     }
 
 

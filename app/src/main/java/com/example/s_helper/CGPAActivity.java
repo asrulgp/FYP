@@ -54,6 +54,13 @@ public class CGPAActivity extends AppCompatActivity {
     SubjectResultAdapter subjectAdapter;
 
     int selectedSemester = 1;
+    private static final AcademicDataStore.Kind KIND = AcademicDataStore.Kind.ESTIMATE;
+    private String ownerUid;
+    private SharedPreferences resultPreferences;
+    private boolean editingDialog, saving;
+    private final SharedPreferences.OnSharedPreferenceChangeListener resultListener = (p, key) -> {
+        if (AcademicDataStore.SYNC_VERSION.equals(key)) refreshSavedSubjects();
+    };
 
     String[] semesters = {
             "Semester 1",
@@ -82,6 +89,12 @@ public class CGPAActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
 
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) { finish(); return; }
+        AcademicDataStore.start(this, KIND);
+        AcademicDataStore.start(this, AcademicDataStore.Kind.COURSEWORK);
+        resultPreferences = AcademicDataStore.preferences(this, KIND);
+        TimetableStore.start(this);
 
         WindowCompat.setDecorFitsSystemWindows(
                 getWindow(), false);
@@ -237,6 +250,27 @@ public class CGPAActivity extends AppCompatActivity {
         loadSemesterResults();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (resultPreferences == null || !AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+        AcademicDataStore.start(this, KIND);
+        AcademicDataStore.start(this, AcademicDataStore.Kind.COURSEWORK);
+        resultPreferences.registerOnSharedPreferenceChangeListener(resultListener);
+        refreshSavedSubjects();
+    }
+
+    @Override protected void onPause() {
+        if (resultPreferences != null) resultPreferences.unregisterOnSharedPreferenceChangeListener(resultListener);
+        super.onPause();
+    }
+
+    private void refreshSavedSubjects() {
+        if (editingDialog || saving || subjectAdapter == null || !AssignmentStore.isCurrent(ownerUid)
+                || isFinishing() || isDestroyed()) return;
+        loadSavedSubjects();
+        loadSemesterResults();
+    }
+
     // Convert dp to pixels
 
     private int dp(int value) {
@@ -265,11 +299,14 @@ public class CGPAActivity extends AppCompatActivity {
     private void showSubjectDialog(
             SubjectResultClass existingSubject) {
 
+        if (saving || editingDialog || !AssignmentStore.isCurrent(ownerUid)) return;
+        editingDialog = true;
         boolean isEditing = existingSubject != null;
 
         int subjectSemester = isEditing
                 ? existingSubject.semester
                 : selectedSemester;
+        String expectedRevision = AcademicDataStore.revision(this, KIND, subjectSemester);
 
         LinearLayout layout = new LinearLayout(this);
 
@@ -579,6 +616,10 @@ public class CGPAActivity extends AppCompatActivity {
         }
 
         AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(d -> {
+            editingDialog = false;
+            refreshSavedSubjects();
+        });
 
         dialog.show();
 
@@ -603,7 +644,7 @@ public class CGPAActivity extends AppCompatActivity {
 
                                     confirmDeleteSubject(
                                             existingSubject,
-                                            dialog);
+                                            dialog, expectedRevision);
                                 }
                             });
         }
@@ -727,61 +768,10 @@ public class CGPAActivity extends AppCompatActivity {
                                 double gradePoint =
                                         gradePoints[gradePosition - 1];
 
-                                if (isEditing) {
-
-                                    // Update existing subject
-
-                                    existingSubject.subjectName =
-                                            subjectName;
-
-                                    existingSubject.courseCode =
-                                            courseCode;
-
-                                    existingSubject.creditHours =
-                                            creditHours;
-
-                                    existingSubject.grade =
-                                            grade;
-
-                                    existingSubject.gradePoint =
-                                            gradePoint;
-
-                                } else {
-
-                                    // Create new subject
-
-                                    SubjectResultClass subject =
-                                            new SubjectResultClass(
-
-                                                    UUID.randomUUID()
-                                                            .toString(),
-
-                                                    subjectName,
-                                                    courseCode,
-                                                    grade,
-                                                    subjectSemester,
-                                                    creditHours,
-                                                    gradePoint);
-
-                                    allSubjects.add(subject);
-                                }
-
-                                // Save and refresh results
-
-                                saveSubjects();
-
-                                loadSemesterResults();
-
-                                dialog.dismiss();
-
-                                Toast.makeText(
-                                        CGPAActivity.this,
-
-                                        isEditing
-                                                ? "Subject updated successfully"
-                                                : "Subject added successfully",
-
-                                        Toast.LENGTH_SHORT).show();
+                                SubjectResultClass candidate = new SubjectResultClass(
+                                        isEditing ? existingSubject.id : UUID.randomUUID().toString(),
+                                        subjectName, courseCode, grade, subjectSemester, creditHours, gradePoint);
+                                saveSubjectChange(subjectSemester, candidate, false, expectedRevision, dialog);
                             }
                         });
     }
@@ -790,7 +780,7 @@ public class CGPAActivity extends AppCompatActivity {
 
     private void confirmDeleteSubject(
             SubjectResultClass subject,
-            AlertDialog editDialog) {
+            AlertDialog editDialog, String expectedRevision) {
 
         new AlertDialog.Builder(this)
 
@@ -816,18 +806,7 @@ public class CGPAActivity extends AppCompatActivity {
                                     DialogInterface dialog,
                                     int which) {
 
-                                allSubjects.remove(subject);
-
-                                saveSubjects();
-
-                                loadSemesterResults();
-
-                                editDialog.dismiss();
-
-                                Toast.makeText(
-                                        CGPAActivity.this,
-                                        "Subject deleted successfully",
-                                        Toast.LENGTH_SHORT).show();
+                                saveSubjectChange(subject.semester, subject, true, expectedRevision, editDialog);
                             }
                         })
 
@@ -926,89 +905,88 @@ public class CGPAActivity extends AppCompatActivity {
                 String.valueOf(semesterCredits));
     }
 
-    // Save subject results
-
-    private void saveSubjects() {
-
-        JSONArray subjectArray = new JSONArray();
-
+    // The selected semester is written atomically; other semesters are untouched.
+    private void saveSubjectChange(int semester, SubjectResultClass candidate, boolean deleting,
+                                   String expectedRevision, AlertDialog dialog) {
+        if (saving || !AssignmentStore.isCurrent(ownerUid)) return;
         try {
-
-            for (SubjectResultClass subject
-                    : allSubjects) {
-
-                JSONObject object = new JSONObject();
-
-                object.put("id", subject.id);
-
-                object.put(
-                        "subjectName",
-                        subject.subjectName);
-
-                object.put(
-                        "courseCode",
-                        subject.courseCode);
-
-                object.put(
-                        "grade",
-                        subject.grade);
-
-                object.put(
-                        "semester",
-                        subject.semester);
-
-                object.put(
-                        "creditHours",
-                        subject.creditHours);
-
-                object.put(
-                        "gradePoint",
-                        subject.gradePoint);
-
-                subjectArray.put(object);
+            JSONArray list = new JSONArray();
+            for (SubjectResultClass item : allSubjects) {
+                if (item.semester != semester || item.id.equals(candidate.id)) continue;
+                list.put(subjectJson(item));
             }
+            if (!deleting) list.put(subjectJson(candidate));
+            JSONObject data = new JSONObject();
+            data.put("semester", semester);
+            data.put("subjects", list);
+            data.put("subjectCount", list.length());
+            int credits = 0;
+            double points = 0;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.getJSONObject(i);
+                credits += item.getInt("creditHours");
+                points += item.getInt("creditHours") * item.getDouble("gradePoint");
+            }
+            data.put("semesterCredits", credits);
+            data.put("estimatedGPA", credits == 0 ? 0.0 : points / credits);
 
-            SharedPreferences preferences =
-                    getSharedPreferences(
-                            "CGPAData",
-                            MODE_PRIVATE);
-
-            preferences.edit()
-
-                    .putString(
-                            "subjects",
-                            subjectArray.toString())
-
-                    .apply();
-
+            saving = true;
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+            if (dialog.getButton(AlertDialog.BUTTON_NEUTRAL) != null)
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
+            AcademicDataStore.save(this, KIND, ownerUid, semester, data, expectedRevision)
+                    .addOnCompleteListener(task -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        saving = false;
+                        if (!AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+                        dialog.setCancelable(true);
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+                        if (dialog.getButton(AlertDialog.BUTTON_NEUTRAL) != null)
+                            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);
+                        if (!task.isSuccessful()) {
+                            android.util.Log.e("CGPAActivity", "Save failed", task.getException());
+                            Toast.makeText(this, AcademicDataStore.isConflict(task.getException())
+                                    ? "Semester changed on another device. Close and reopen this editor."
+                                    : "Not saved. Check your connection and try again.", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        dialog.dismiss();
+                        loadSavedSubjects();
+                        loadSemesterResults();
+                        Toast.makeText(this, deleting ? "Subject deleted and synced" : "Subject saved and synced",
+                                Toast.LENGTH_SHORT).show();
+                    });
         } catch (JSONException e) {
-
-            android.util.Log.e(
-                    "CGPAActivity",
-                    "Unable to save subjects",
-                    e);
+            Toast.makeText(this, "Unable to prepare subject", Toast.LENGTH_LONG).show();
         }
+    }
+
+    private JSONObject subjectJson(SubjectResultClass subject) throws JSONException {
+        JSONObject object = new JSONObject();
+        object.put("id", subject.id);
+        object.put("subjectName", subject.subjectName);
+        object.put("courseCode", subject.courseCode);
+        object.put("grade", subject.grade);
+        object.put("semester", subject.semester);
+        object.put("creditHours", subject.creditHours);
+        object.put("gradePoint", subject.gradePoint);
+        return object;
     }
 
     // Load saved subject results
 
     private void loadSavedSubjects() {
 
-        SharedPreferences preferences =
-                getSharedPreferences(
-                        "CGPAData",
-                        MODE_PRIVATE);
-
-        String savedSubjects =
-                preferences.getString(
-                        "subjects", "[]");
-
         allSubjects.clear();
 
         try {
 
             JSONArray subjectArray =
-                    new JSONArray(savedSubjects);
+                    AcademicDataStore.allSubjects(this, KIND);
 
             for (int i = 0;
                  i < subjectArray.length();
@@ -1139,24 +1117,10 @@ public class CGPAActivity extends AppCompatActivity {
         LinkedHashMap<String, String> subjects =
                 new LinkedHashMap<>();
 
-        SharedPreferences preferences =
-                getSharedPreferences(
-                        "SHelperAcademic",
-                        MODE_PRIVATE);
-
-        // Retrieve results for the selected CGPA semester
-
-        String key =
-                "confirmed_subjects_semester_"
-                        + selectedSemester;
-
-        String savedData =
-                preferences.getString(key, "[]");
-
         try {
 
-            JSONArray subjectArray =
-                    new JSONArray(savedData);
+            JSONArray subjectArray = AcademicDataStore.subjects(this,
+                    AcademicDataStore.Kind.COURSEWORK, selectedSemester);
 
             for (int i = 0;
                  i < subjectArray.length();
@@ -1204,9 +1168,7 @@ public class CGPAActivity extends AppCompatActivity {
                 new LinkedHashMap<>();
 
         SharedPreferences preferences =
-                getSharedPreferences(
-                        "TimetableData",
-                        MODE_PRIVATE);
+                TimetableStore.preferences(this);
 
         String timetable =
                 preferences.getString(

@@ -1,5 +1,8 @@
 package com.example.s_helper;
 
+import android.app.Activity;
+import com.google.android.gms.tasks.Task;
+
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -240,6 +243,14 @@ public class GradeRecommendation {
 
             return;
         }
+
+        final String ownerUid = AssignmentStore.uid();
+        if (!AssignmentStore.isCurrent(ownerUid) || !TargetStore.ready(context)) {
+            Toast.makeText(context, "Wait for Firebase to sync.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final int semester = savedTargets.get(0).optInt("semester");
+        final String expectedRevision = TargetStore.revision(context, semester);
 
         ArrayList<SubjectPlan> subjects =
                 new ArrayList<>();
@@ -491,7 +502,7 @@ public class GradeRecommendation {
         }
 
         showRecommendationDialog(context, subjects, desiredGPA,
-                currentGPA, recommendedGPA, updatedTargets, onApplied);
+                currentGPA, recommendedGPA, updatedTargets, onApplied, ownerUid, expectedRevision);
     }
 
     // =========================================
@@ -618,7 +629,7 @@ public class GradeRecommendation {
                 : "+" + gpa(difference) + " Above Target";
         status(body, message, GREEN, LIGHT_GREEN);
         centerText(body, "Saved targets only", 11, MUTED, false, 10);
-        showDialog(context, body, "Done", BLUE, null);
+        showDialog(context, body, "Done", BLUE, null, null, null);
     }
 
     private static void showGoalNotAchievableDialog(Context context,
@@ -636,7 +647,7 @@ public class GradeRecommendation {
                 AMBER, LIGHT_AMBER);
         centerText(body, "Based on saved targets and current PB marks.\n"
                 + "No targets changed.", 12, MUTED, false, 12);
-        showDialog(context, body, "Done", BLUE, null);
+        showDialog(context, body, "Done", BLUE, null, null, null);
     }
 
     private static String shortGrade(int position) {
@@ -671,7 +682,9 @@ public class GradeRecommendation {
                                                  double currentGPA,
                                                  double recommendedGPA,
                                                  ArrayList<JSONObject> updatedTargets,
-                                                 Runnable onApplied) {
+                                                 Runnable onApplied,
+                                                 String ownerUid,
+                                                 String expectedRevision) {
         LinearLayout body = column(context);
         header(body, "↑", "Grade Recommendations", AMBER, LIGHT_AMBER);
         metrics(body,
@@ -699,17 +712,14 @@ public class GradeRecommendation {
         centerText(body, "Saved targets only. Apply to update your plan.",
                 11, MUTED, false, 12);
 
-        // Keep the original storage operation and dashboard refresh callback.
-        showDialog(context, body, "Apply", GREEN, () -> {
-            boolean saved = TargetStore.updateRecommendedTargets(context, updatedTargets);
-            if (saved) {
-                Toast.makeText(context, "Recommendations applied", Toast.LENGTH_SHORT).show();
-                if (onApplied != null) onApplied.run();
-            } else {
-                Toast.makeText(context, "Unable to apply recommendations", Toast.LENGTH_SHORT).show();
-            }
-        });
+        // Apply all graded changes together and report success only after
+        // the revision-checked Firebase transaction is acknowledged.
+        showDialog(context, body, "Apply", GREEN,
+                () -> TargetStore.updateRecommendedTargets(context, ownerUid, updatedTargets, expectedRevision),
+                onApplied, ownerUid);
     }
+
+    private interface CloudApply { Task<String> run(); }
 
     private static Button actionButton(Context context, String label,
                                        int background, int foreground) {
@@ -727,7 +737,8 @@ public class GradeRecommendation {
     }
 
     private static void showDialog(Context context, LinearLayout body,
-                                   String primaryLabel, int accent, Runnable onApply) {
+                                   String primaryLabel, int accent, CloudApply onApply,
+                                   Runnable onApplied, String ownerUid) {
         LinearLayout root = column(context);
         root.setPadding(dp(context, 18), dp(context, 18),
                 dp(context, 18), dp(context, 18));
@@ -756,8 +767,8 @@ public class GradeRecommendation {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         AlertDialog dialog = new AlertDialog.Builder(context).setView(root).create();
 
-        if (onApply != null) {
-            Button cancel = actionButton(context, "Cancel", LIGHT_GRAY, INK);
+        final Button cancel = onApply == null ? null : actionButton(context, "Cancel", LIGHT_GRAY, INK);
+        if (cancel != null) {
             actions.addView(cancel, new LinearLayout.LayoutParams(0, dp(context, 48), 1f));
             cancel.setOnClickListener(v -> dialog.dismiss());
         }
@@ -768,8 +779,29 @@ public class GradeRecommendation {
         if (onApply != null) primaryParams.leftMargin = dp(context, 8);
         actions.addView(primary, primaryParams);
         primary.setOnClickListener(v -> {
-            dialog.dismiss();
-            if (onApply != null) onApply.run();
+            if (onApply == null) { dialog.dismiss(); return; }
+            if (!AssignmentStore.isCurrent(ownerUid)) return;
+            primary.setEnabled(false);
+            primary.setText("Saving...");
+            if (cancel != null) cancel.setEnabled(false);
+            dialog.setCancelable(false);
+            onApply.run().addOnCompleteListener(task -> {
+                if (!AssignmentStore.isCurrent(ownerUid)) return;
+                if (context instanceof Activity
+                        && (((Activity) context).isFinishing() || ((Activity) context).isDestroyed())) return;
+                if (!dialog.isShowing()) return;
+                primary.setEnabled(true);
+                primary.setText(primaryLabel);
+                if (cancel != null) cancel.setEnabled(true);
+                dialog.setCancelable(true);
+                if (task.isSuccessful()) {
+                    dialog.dismiss();
+                    Toast.makeText(context, "Recommendations applied and synced", Toast.LENGTH_SHORT).show();
+                    if (onApplied != null) onApplied.run();
+                } else {
+                    Toast.makeText(context, TargetStore.errorMessage(task.getException()), Toast.LENGTH_LONG).show();
+                }
+            });
         });
         add(root, actions, 16);
         dialog.show();

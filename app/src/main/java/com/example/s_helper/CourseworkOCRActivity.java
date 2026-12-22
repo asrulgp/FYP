@@ -37,6 +37,7 @@ import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -79,6 +80,19 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     View reviewFooter;
 
     Spinner spinnerCourseworkSemester;
+    private static final AcademicDataStore.Kind KIND = AcademicDataStore.Kind.COURSEWORK;
+    private String ownerUid, baseRevision;
+    private boolean savingCoursework, editingCoursework, pickingSubject;
+    private SharedPreferences academicSyncPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener academicSyncListener = (p, key) -> {
+        if (AcademicDataStore.SYNC_VERSION.equals(key) || AcademicDataStore.SYNC_STATUS.equals(key))
+            refreshSavedCoursework();
+    };
+    private SharedPreferences timetableSyncPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener timetableSyncListener =
+            (prefs, key) -> {
+                if (TimetableStore.SYNC_VERSION.equals(key)) appendSyncedSemesterOptions();
+            };
 
     String selectedCourseworkSemester = "";
 
@@ -115,6 +129,31 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     int imageWidth;
 
     int imageHeight;
+
+    // On the standard SPMP page the blue table header and pink notice are
+    // reliable visual landmarks even when ML Kit misses their tiny text.
+    private final ArrayList<VisualTable> visualTables = new ArrayList<>();
+    private static class VisualBand {
+        int top, bottom, left, right;
+        VisualBand(int top, int bottom, int left, int right) {
+            this.top = top; this.bottom = bottom;
+            this.left = left; this.right = right;
+        }
+    }
+    private static class VisualTable {
+        int top, bottom, left, right, noticeTop;
+        ArrayList<Float> expectedRows = new ArrayList<>();
+        ArrayList<OcrToken> labels = new ArrayList<>();
+        ArrayList<OcrToken> obtained = new ArrayList<>();
+        ArrayList<OcrToken> full = new ArrayList<>();
+        boolean cropFailed;
+        VisualTable(VisualBand header, int noticeTop, int bottom) {
+            top = header.bottom;
+            this.bottom = bottom;
+            left = header.left; right = header.right;
+            this.noticeTop = noticeTop;
+        }
+    }
 
 
     // =========================================
@@ -212,6 +251,8 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         double totalFullMarks = 0.0;
 
         double pbPercentage = -1.0;
+
+        boolean ocrNeedsReview = false;
 
         CourseRecord(
                 String courseCode,
@@ -326,6 +367,11 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
 
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) { finish(); return; }
+        AcademicDataStore.start(this, KIND);
+        academicSyncPreferences = AcademicDataStore.preferences(this, KIND);
+        TimetableStore.start(this);
         WindowCompat.setDecorFitsSystemWindows(
                 getWindow(), false);
 
@@ -485,13 +531,14 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
                 uri -> {
 
-                    if (uri != null) {
+                    if (uri != null && !savingCoursework && AssignmentStore.isCurrent(ownerUid)) {
 
                         processScreenshot(uri);
                     }
                 });
 
         btnUploadCoursework.setOnClickListener(v -> {
+            if (savingCoursework || processingCoursework || !AssignmentStore.isCurrent(ownerUid)) return;
 
             if (selectedCourseworkSemester.isEmpty()) {
 
@@ -516,7 +563,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
         });
 
-        btnCourseworkBack.setOnClickListener(v -> finish());
+        btnCourseworkBack.setOnClickListener(v -> { if (!savingCoursework) finish(); });
 
         // Load previously confirmed coursework for the selected semester.
         loadSavedCoursework();
@@ -561,6 +608,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
     private void processScreenshot(Uri uri) {
 
+        if (savingCoursework || !AssignmentStore.isCurrent(ownerUid)) return;
         processingCoursework = true;
         clearPreviousResults();
         reviewingCoursework = true;
@@ -585,6 +633,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
             imageHeight = sourceBitmap.getHeight();
 
+            visualTables.clear();
             buildImageSections();
 
             tileIndex = 0;
@@ -638,7 +687,12 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
         if (tileIndex >= tileTops.size()) {
 
-            finishOCRProcessing();
+            try {
+                beginVisualOCR();
+            } catch (RuntimeException error) {
+                visualTables.clear();
+                finishOCRProcessing();
+            }
 
             return;
         }
@@ -683,10 +737,13 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                     scaledHeight,
                     true);
 
-            crop.recycle();
+            if (crop != sourceBitmap) crop.recycle();
         }
 
-        final Bitmap currentBitmap = scaled;
+        // createBitmap can return the original when the crop covers the
+        // entire image. The source must survive the second OCR pass.
+        final Bitmap currentBitmap = scaled == sourceBitmap
+                ? scaled.copy(Bitmap.Config.ARGB_8888, false) : scaled;
 
         InputImage inputImage =
                 InputImage.fromBitmap(
@@ -702,6 +759,10 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         recognizer.process(inputImage)
 
                 .addOnSuccessListener(visionText -> {
+                    if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) {
+                        if (!currentBitmap.isRecycled()) currentBitmap.recycle();
+                        return;
+                    }
 
                     if (isFinishing() || isDestroyed()) {
 
@@ -724,6 +785,10 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                 })
 
                 .addOnFailureListener(e -> {
+                    if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) {
+                        if (!currentBitmap.isRecycled()) currentBitmap.recycle();
+                        return;
+                    }
 
                     currentBitmap.recycle();
 
@@ -823,9 +888,10 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                             newLine.text);
 
             boolean samePosition =
-                    Math.abs(
-                            existing.bounds.centerY()
-                                    - newLine.bounds.centerY()) < 18;
+                    Math.abs(existing.bounds.centerY() - newLine.bounds.centerY())
+                            < Math.max(2f, Math.min(existing.bounds.height(), newLine.bounds.height()) * 0.50f)
+                            && Math.abs(existing.bounds.centerX() - newLine.bounds.centerX())
+                            < Math.max(3f, Math.min(existing.bounds.width(), newLine.bounds.width()) * 0.35f);
 
             if (sameText && samePosition) {
 
@@ -882,8 +948,10 @@ public class CourseworkOCRActivity extends AppCompatActivity {
             OcrToken existing = ocrTokens.get(i);
 
             boolean samePosition =
-                    Math.abs(existing.centerY - newToken.centerY) < 18
-                            && Math.abs(existing.centerX - newToken.centerX) < 18;
+                    Math.abs(existing.centerY - newToken.centerY)
+                            < Math.max(2f, Math.min(existing.bounds.height(), bounds.height()) * 0.50f)
+                            && Math.abs(existing.centerX - newToken.centerX)
+                            < Math.max(2f, Math.min(existing.bounds.width(), bounds.width()) * 0.40f);
 
             if (!samePosition) {
                 continue;
@@ -2259,6 +2327,11 @@ public class CourseworkOCRActivity extends AppCompatActivity {
             return;
         }
 
+        if (!visualTables.isEmpty()) {
+            extractVisualAssessmentMarks(courses);
+            return;
+        }
+
         ArrayList<AssessmentHeader> headers = detectAssessmentHeaders();
 
         if (headers.isEmpty()) {
@@ -2266,6 +2339,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
             // which marks belong to which subject.
             for (CourseRecord course : courses) {
                 course.assessments.clear();
+                course.ocrNeedsReview = true;
                 recalculatePB(course);
             }
             return;
@@ -2399,6 +2473,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         // Subjects without a confidently matched assessment table remain
         // "PB: Not detected" instead of receiving another subject's marks.
         for (CourseRecord course : courses) {
+            course.ocrNeedsReview = true;
             recalculatePB(course);
         }
     }
@@ -2439,20 +2514,341 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
         if (record.pbPercentage < 0) {
 
-            return "PB: Not detected";
+            return record.ocrNeedsReview ? "PB: Review required" : "PB: Not detected";
         }
 
         return String.format(
                 Locale.ENGLISH,
-                "PB: %.2f%% (%.1f / %.1f)",
+                "PB: %.2f%% (%.1f / %.1f)%s",
                 record.pbPercentage,
                 record.totalObtainedMarks,
-                record.totalFullMarks);
+                record.totalFullMarks,
+                record.ocrNeedsReview ? " • Check" : "");
     }
 
     // =========================================
     // FINISH OCR PROCESSING
     // =========================================
+
+    // Detect the actual table bands from screen colours, not OCR words.
+    // Sample all rows; measure broad coloured stripes, never isolated text.
+    private ArrayList<VisualBand> findVisualBands(boolean blue) {
+        ArrayList<VisualBand> bands = new ArrayList<>();
+        if (sourceBitmap == null || sourceBitmap.isRecycled()) return bands;
+        int[] pixels = new int[imageWidth];
+        int first = -1, last = -1, bestCount = 0, bestLeft = 0, bestRight = 0;
+        int step = Math.max(1, imageWidth / 900);
+        int allowedGap = Math.max(3, Math.round(imageWidth * 0.004f));
+        for (int y = 0; y <= imageHeight; y++) {
+            int count = 0, left = imageWidth, right = 0;
+            if (y < imageHeight) {
+                sourceBitmap.getPixels(pixels, 0, imageWidth, 0, y, imageWidth, 1);
+                for (int x = imageWidth / 4; x < imageWidth; x += step) {
+                    int c = pixels[x];
+                    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                    boolean match = blue
+                            ? r < 105 && g > r + 22 && b > g + 5 && b > r + 45 && g < 190
+                            : r > 180 && r > g + 22 && b > g + 2 && b < r - 5;
+                    if (match) { count++; left = Math.min(left, x); right = x + step; }
+                }
+            }
+            if (count * step >= imageWidth * (blue ? 0.20f : 0.17f)) {
+                if (first < 0) first = y;
+                last = y;
+                if (count > bestCount) {
+                    bestCount = count; bestLeft = left; bestRight = right;
+                }
+            } else if (first >= 0 && (y - last > allowedGap || y == imageHeight)) {
+                if (last - first + 1 >= Math.max(4, imageWidth * 0.007f)
+                        && bestRight - bestLeft >= imageWidth * 0.22f) {
+                    bands.add(new VisualBand(first, last + 1, bestLeft, Math.min(bestRight, imageWidth)));
+                }
+                first = -1; last = -1; bestCount = 0;
+            }
+        }
+        return bands;
+    }
+
+    private void beginVisualOCR() {
+        visualTables.clear();
+        ArrayList<VisualBand> blue = findVisualBands(true);
+        ArrayList<VisualBand> pink = findVisualBands(false);
+        for (int i = 0; i < blue.size(); i++) {
+            VisualBand header = blue.get(i);
+            VisualBand preceding = null;
+            for (VisualBand notice : pink) {
+                if (notice.bottom <= header.top + 2
+                        && header.top - notice.bottom < imageWidth * 0.10f
+                        && Math.abs(notice.left - header.left) < imageWidth * 0.05f
+                        && Math.abs(notice.right - header.right) < imageWidth * 0.05f) {
+                    preceding = notice;
+                }
+            }
+            // SPMP has a pink notice immediately above each blue header.
+            // This check prevents unrelated browser/UI blue bars becoming tables.
+            if (preceding == null) continue;
+            int bottom = imageHeight;
+            for (VisualBand notice : pink) {
+                if (notice.top > header.bottom
+                        && Math.abs(notice.left - header.left) < imageWidth * 0.05f
+                        && Math.abs(notice.right - header.right) < imageWidth * 0.05f) {
+                    bottom = Math.min(bottom, notice.top);
+                }
+            }
+            if (i + 1 < blue.size()) bottom = Math.min(bottom, blue.get(i + 1).top);
+            if (bottom > header.bottom + 3) {
+                VisualTable table = new VisualTable(header, preceding.top, bottom);
+                detectPrintedMarkRows(table);
+                visualTables.add(table);
+            }
+        }
+        if (visualTables.isEmpty()) {
+            finishOCRProcessing(); // other SPMP layouts: text-based fallback
+        } else {
+            processVisualColumn(0);
+        }
+    }
+
+    // A physical row of dark printed digits remains visible even when OCR
+    // misses both cells. Count those rows independently of recognized text.
+    private void detectPrintedMarkRows(VisualTable table) {
+        float width = table.right - table.left;
+        int left = table.left + Math.round(width * 0.295f);
+        int right = table.left + Math.round(width * 0.49f);
+        int w = right - left;
+        if (w < 5) return;
+        int[] pixels = new int[w];
+        int first = -1, last = -1;
+        int gap = Math.max(3, Math.round(width * 0.009f));
+        for (int y = table.top; y <= table.bottom; y++) {
+            int dark = 0;
+            if (y < table.bottom) {
+                sourceBitmap.getPixels(pixels, 0, w, left, y, w, 1);
+                for (int c : pixels) {
+                    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                    if (r + g + b < 480) dark++;
+                }
+            }
+            if (dark >= Math.max(3, Math.round(w * 0.05f))) {
+                if (first < 0) first = y;
+                last = y;
+            } else if (first >= 0 && (y - last >= gap || y == table.bottom)) {
+                if (last - first + 1 >= Math.max(2, Math.round(width * 0.004f)))
+                    table.expectedRows.add((first + last) / 2f);
+                first = -1; last = -1;
+            }
+        }
+        // Keep the full table region for OCR, even if a faint row was not
+        // recognised by the pixel scan. Extra OCR tokens trigger review.
+    }
+
+    // Small, faint SPMP digits benefit from grayscale contrast and whitespace
+    // around cropped text. This does not alter the source image.
+    private Bitmap improveMarkContrast(Bitmap crop) {
+        int w = crop.getWidth(), h = crop.getHeight();
+        int[] data = new int[w * h];
+        int[] histogram = new int[256];
+        crop.getPixels(data, 0, w, 0, 0, w, h);
+        for (int i = 0; i < data.length; i++) {
+            int c = data[i];
+            int gray = (77 * ((c >> 16) & 255) + 150 * ((c >> 8) & 255) + 29 * (c & 255)) >> 8;
+            data[i] = gray;
+            histogram[gray]++;
+        }
+        int limit = Math.max(1, data.length / 100), lo = 0, hi = 255, n = 0;
+        while (lo < 255 && n + histogram[lo] < limit) n += histogram[lo++];
+        n = 0;
+        while (hi > lo && n + histogram[hi] < limit) n += histogram[hi--];
+        if (hi - lo < 10) return crop;
+        for (int i = 0; i < data.length; i++) {
+            int gray = Math.max(0, Math.min(255, (data[i] - lo) * 255 / (hi - lo)));
+            data[i] = 0xff000000 | (gray << 16) | (gray << 8) | gray;
+        }
+        return Bitmap.createBitmap(data, w, h, Bitmap.Config.ARGB_8888);
+    }
+
+    // Read each label strip and each of the TWO student-mark columns
+    // separately at high resolution. Class statistics are never input to
+    // these recognitions. All boxes are mapped back to screenshot positions.
+    private void processVisualColumn(int index) {
+        if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) return;
+        if (index >= visualTables.size() * 3) {
+            finishOCRProcessing();
+            return;
+        }
+        VisualTable table = visualTables.get(index / 3);
+        int column = index % 3;
+        float width = table.right - table.left;
+        float[] boundaries = {0f, 0.290f, 0.393f, 0.495f};
+        int left = table.left + Math.round(width * boundaries[column]);
+        int right = table.left + Math.round(width * boundaries[column + 1]);
+        int cropWidth = right - left;
+        int height = table.bottom - table.top;
+        if (cropWidth < 3 || height < 3) {
+            table.cropFailed = true;
+            processVisualColumn(index + 1);
+            return;
+        }
+        // Keep crops small in memory but magnify little screenshot digits.
+        float scale = Math.max(1f, Math.min(6f,
+                Math.min(1500f / cropWidth, 2400f / height)));
+        Bitmap crop = Bitmap.createBitmap(sourceBitmap, left, table.top, cropWidth, height);
+        Bitmap contrasted = improveMarkContrast(crop);
+        Bitmap scaled = Bitmap.createScaledBitmap(contrasted,
+                Math.max(1, Math.round(cropWidth * scale)),
+                Math.max(1, Math.round(height * scale)), true);
+        if (crop != contrasted && crop != sourceBitmap) crop.recycle();
+        if (contrasted != scaled && contrasted != sourceBitmap) contrasted.recycle();
+        final int padding = 18;
+        final Bitmap input = Bitmap.createBitmap(scaled.getWidth() + padding * 2,
+                scaled.getHeight() + padding * 2, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(input);
+        canvas.drawColor(android.graphics.Color.WHITE);
+        canvas.drawBitmap(scaled, padding, padding, null);
+        final float scaleX = scaled.getWidth() / (float) cropWidth;
+        final float scaleY = scaled.getHeight() / (float) height;
+        if (scaled != sourceBitmap) scaled.recycle();
+        tvCourseworkOCRStatus.setText("Reading assessment marks "
+                + (index / 3 + 1) + " of " + visualTables.size() + "...");
+        recognizer.process(InputImage.fromBitmap(input, 0))
+                .addOnSuccessListener(result -> {
+                    try {
+                        if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) return;
+                        ArrayList<OcrToken> target = column == 0 ? table.labels
+                                : column == 1 ? table.obtained : table.full;
+                        for (Text.TextBlock block : result.getTextBlocks()) {
+                            for (Text.Line line : block.getLines()) {
+                                Rect box = line.getBoundingBox();
+                                if (box == null) continue;
+                                Rect original = new Rect(left + Math.round((box.left - padding) / scaleX),
+                                        table.top + Math.round((box.top - padding) / scaleY),
+                                        left + Math.round((box.right - padding) / scaleX),
+                                        table.top + Math.round((box.bottom - padding) / scaleY));
+                                String reading = line.getText().trim();
+                                if (column == 0 ? isValidAssessmentName(reading)
+                                        : parseSpmpCell(reading) != null) {
+                                    target.add(new OcrToken(reading, original));
+                                }
+                            }
+                        }
+                    } finally {
+                        if (input != sourceBitmap && !input.isRecycled()) input.recycle();
+                    }
+                    processVisualColumn(index + 1);
+                })
+                .addOnFailureListener(error -> {
+                    if (input != sourceBitmap && !input.isRecycled()) input.recycle();
+                    table.cropFailed = true;
+                    processVisualColumn(index + 1);
+                });
+    }
+
+    // Strict parsing for a single numeric cell. Do not extract digits from
+    // unrelated words or invent missing decimals/marks.
+    private Double parseSpmpCell(String text) {
+        if (text == null) return null;
+        String value = text.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "")
+                .replace(',', '.');
+        if (!value.matches("[0-9OQILB]+(\\.[0-9OQILB]+)?")
+                || !value.matches(".*[0-9].*")) return null;
+        value = value.replace('O', '0').replace('Q', '0')
+                .replace('I', '1').replace('L', '1').replace('B', '8');
+        try {
+            double n = Double.parseDouble(value);
+            return n >= 0 && n <= 100 ? n : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private OcrToken findCellAtY(ArrayList<OcrToken> tokens, Set<OcrToken> used,
+                                 float y, float tolerance) {
+        OcrToken best = null;
+        float distance = tolerance + 0.01f;
+        for (OcrToken token : tokens) {
+            if (used.contains(token)) continue;
+            float dy = Math.abs(token.centerY - y);
+            if (dy < distance) { distance = dy; best = token; }
+        }
+        return best;
+    }
+
+    private void extractVisualAssessmentMarks(ArrayList<CourseRecord> courses) {
+        Set<CourseRecord> assigned = new HashSet<>();
+        for (VisualTable table : visualTables) {
+            CourseRecord owner = null;
+            int candidates = 0;
+            for (CourseRecord course : courses) {
+                if (course.codeLine == null || assigned.contains(course)) continue;
+                float y = course.codeLine.bounds.centerY();
+                if (y >= table.noticeTop - 3 && y < table.bottom) {
+                    owner = course;
+                    candidates++;
+                }
+            }
+            // Do not assign marks to a different subject if a code is missing
+            // or two codes were detected within the same table.
+            if (owner == null || candidates != 1) continue;
+            assigned.add(owner);
+            owner.ocrNeedsReview = table.cropFailed;
+            float columnWidth = (table.right - table.left) * 0.10f;
+            float rowTolerance = Math.max(2f, columnWidth * 0.25f);
+            table.obtained.sort(Comparator.comparingDouble(t -> t.centerY));
+            table.full.sort(Comparator.comparingDouble(t -> t.centerY));
+            table.labels.sort(Comparator.comparingDouble(t -> t.centerY));
+            Set<OcrToken> usedObtained = new HashSet<>();
+            Set<OcrToken> usedFull = new HashSet<>();
+            Set<OcrToken> usedLabels = new HashSet<>();
+            ArrayList<Float> rowCenters = new ArrayList<>(table.expectedRows);
+            if (rowCenters.isEmpty()) {
+                owner.ocrNeedsReview = true;
+                for (OcrToken token : table.obtained) rowCenters.add(token.centerY);
+            }
+            int rowNumber = 0;
+            for (float y : rowCenters) {
+                rowNumber++;
+                OcrToken obtained = findCellAtY(table.obtained, usedObtained, y, rowTolerance);
+                OcrToken full = findCellAtY(table.full, usedFull, y, rowTolerance);
+                if (obtained == null || full == null) {
+                    owner.ocrNeedsReview = true;
+                    continue;
+                }
+                usedObtained.add(obtained);
+                usedFull.add(full);
+                Double a = parseSpmpCell(obtained.text), b = parseSpmpCell(full.text);
+                if (a == null || b == null || b <= 0 || a > b) {
+                    owner.ocrNeedsReview = true;
+                    continue;
+                }
+                StringBuilder label = new StringBuilder();
+                for (OcrToken token : table.labels) {
+                    if (!usedLabels.contains(token)
+                            && Math.abs(token.centerY - y) <= columnWidth * 0.36f
+                            && isValidAssessmentName(token.text)) {
+                        if (label.length() > 0) label.append(' ');
+                        label.append(token.text);
+                        usedLabels.add(token);
+                    }
+                }
+                String name = label.toString().trim();
+                if (name.isEmpty()) {
+                    name = "Assessment " + rowNumber;
+                    owner.ocrNeedsReview = true;
+                }
+                owner.assessments.add(new AssessmentRecord(name, a, b));
+            }
+            if (usedObtained.size() != table.obtained.size()
+                    || usedFull.size() != table.full.size()
+                    || owner.assessments.size() != rowCenters.size()
+                    || owner.assessments.isEmpty()
+                    || usedLabels.size() != table.labels.size()) owner.ocrNeedsReview = true;
+            recalculatePB(owner);
+        }
+        for (CourseRecord course : courses) {
+            if (!assigned.contains(course)) course.ocrNeedsReview = true;
+            recalculatePB(course);
+        }
+    }
 
     private void finishOCRProcessing() {
 
@@ -2499,20 +2895,31 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         }
         int total = detectedSubjects.size();
         int withPB = 0;
+        int markedForReview = 0;
         for (CourseRecord record : detectedSubjects) {
+            if (record.ocrNeedsReview) markedForReview++;
             recalculatePB(record);
             if (record.pbPercentage >= 0) withPB++;
         }
         if (reviewingCoursework) {
             tvCourseworkOCRStatus.setText("Review required • " + semester
                     + "\n" + total + " subjects   |   " + withPB + " with PB marks"
-                    + "\nCheck the marks before confirming.");
+                    + "\n" + (total < visualTables.size()
+                    ? "Some subjects were not detected. Use Add Missing Subject."
+                    : markedForReview > 0
+                    ? markedForReview + " subjects need manual review. Tap the edit icon."
+                    : "Check the marks before confirming."));
         } else if (hasSavedCoursework) {
             tvCourseworkOCRStatus.setText("Confirmed coursework • " + semester
                     + "\n" + total + " subjects   |   " + withPB + " with PB marks"
                     + "\nTap a subject to view or edit its marks.");
         } else {
-            tvCourseworkOCRStatus.setText("No saved coursework • " + semester
+            String sync = AcademicDataStore.syncStatus(this, KIND);
+            if (AcademicDataStore.ERROR.equals(sync))
+                tvCourseworkOCRStatus.setText("Unable to sync coursework. Check your connection and reopen.");
+            else if (!AcademicDataStore.hasSnapshot(this, KIND))
+                tvCourseworkOCRStatus.setText("Loading coursework from Firebase...");
+            else tvCourseworkOCRStatus.setText("No saved coursework • " + semester
                     + "\nUpload an SPMP screenshot to get started.");
         }
     }
@@ -2547,16 +2954,10 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         hasSavedCoursework = false;
         String semester = getSelectedSemester();
         if (!semester.isEmpty()) {
-            SharedPreferences prefs = getSharedPreferences("SHelperAcademic", MODE_PRIVATE);
-            String data = prefs.getString(getSemesterConfirmedSubjectsKey(semester), null);
-            if (data == null) {
-                data = prefs.getString("confirmed_subjects_semester_" + getSemesterSuffix(semester), null);
-            }
-            if (data == null && semester.equals(prefs.getString("confirmed_subjects_semester", ""))) {
-                data = prefs.getString("confirmed_subjects", null);
-            }
+            int n = extractSemesterNumber(semester);
+            baseRevision = AcademicDataStore.revision(this, KIND, n);
             try {
-                JSONArray saved = new JSONArray(data == null ? "[]" : data);
+                JSONArray saved = AcademicDataStore.subjects(this, KIND, n);
                 for (int i = 0; i < saved.length(); i++) {
                     JSONObject subject = saved.optJSONObject(i);
                     if (subject == null) continue;
@@ -2612,9 +3013,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     private String getCurrentTimetableSemester() {
 
         SharedPreferences timetablePreferences =
-                getSharedPreferences(
-                        "TimetableData",
-                        MODE_PRIVATE);
+                TimetableStore.preferences(this);
 
         String semester =
                 timetablePreferences.getString(
@@ -2627,6 +3026,56 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
     // Build Semester 1-5 plus any extra semesters added in Timetable.
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (academicSyncPreferences == null || !AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+        AcademicDataStore.start(this, KIND);
+        academicSyncPreferences.registerOnSharedPreferenceChangeListener(academicSyncListener);
+        TimetableStore.start(this);
+        timetableSyncPreferences = TimetableStore.preferences(this);
+        timetableSyncPreferences.registerOnSharedPreferenceChangeListener(timetableSyncListener);
+        appendSyncedSemesterOptions();
+        refreshSavedCoursework();
+    }
+
+    private void refreshSavedCoursework() {
+        if (!AssignmentStore.isCurrent(ownerUid) || isFinishing() || isDestroyed()
+                || tvCourseworkOCRStatus == null || resultAdapter == null) return;
+        appendSyncedSemesterOptions();
+        if (savingCoursework || processingCoursework || editingCoursework || pickingSubject) return;
+        if (reviewingCoursework) {
+            String latest = AcademicDataStore.revision(this, KIND, extractSemesterNumber(getSelectedSemester()));
+            if (!java.util.Objects.equals(baseRevision, latest))
+                tvCourseworkOCRStatus.setText("Coursework changed on another device. Your draft is kept; reload before confirming.");
+            return;
+        }
+        loadSavedCoursework();
+    }
+
+    @Override
+    protected void onPause() {
+        if (timetableSyncPreferences != null)
+            timetableSyncPreferences.unregisterOnSharedPreferenceChangeListener(timetableSyncListener);
+        if (academicSyncPreferences != null)
+            academicSyncPreferences.unregisterOnSharedPreferenceChangeListener(academicSyncListener);
+        super.onPause();
+    }
+
+    private void appendSyncedSemesterOptions() {
+        if (courseworkSemesterOptions == null || spinnerCourseworkSemester == null) return;
+        boolean changed = false;
+        for (String semester : buildCourseworkSemesterOptions()) {
+            if (!courseworkSemesterOptions.contains(semester)) {
+                courseworkSemesterOptions.add(semester);
+                changed = true;
+            }
+        }
+        if (changed && spinnerCourseworkSemester.getAdapter() instanceof ArrayAdapter) {
+            ((ArrayAdapter<?>) spinnerCourseworkSemester.getAdapter()).notifyDataSetChanged();
+        }
+    }
+
     private ArrayList<String> buildCourseworkSemesterOptions() {
 
         ArrayList<String> options = new ArrayList<>();
@@ -2636,9 +3085,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         }
 
         SharedPreferences timetablePreferences =
-                getSharedPreferences(
-                        "TimetableData",
-                        MODE_PRIVATE);
+                TimetableStore.preferences(this);
 
         TreeSet<Integer> extraNumbers = new TreeSet<>();
 
@@ -2683,11 +3130,18 @@ public class CourseworkOCRActivity extends AppCompatActivity {
             }
         }
 
+        // Also include semesters that have cloud coursework but no timetable.
+        try {
+            java.util.Iterator<String> keys = AcademicDataStore.records(this, KIND).keys();
+            while (keys.hasNext()) {
+                int n = Integer.parseInt(keys.next());
+                if (n > 5) extraNumbers.add(n);
+            }
+        } catch (JSONException | NumberFormatException ignored) { }
+
         // Retain a previously selected coursework semester if it is additional.
         SharedPreferences academicPreferences =
-                getSharedPreferences(
-                        "SHelperAcademic",
-                        MODE_PRIVATE);
+                AcademicDataStore.preferences(this, KIND);
 
         String previouslySelected =
                 academicPreferences.getString(
@@ -2822,9 +3276,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         spinnerCourseworkSemester.setAdapter(semesterAdapter);
 
         SharedPreferences academicPreferences =
-                getSharedPreferences(
-                        "SHelperAcademic",
-                        MODE_PRIVATE);
+                AcademicDataStore.preferences(this, KIND);
 
         String savedCourseworkSemester =
                 academicPreferences.getString(
@@ -2879,7 +3331,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                             int position,
                             long id) {
 
-                        if (settingCourseworkSemester
+                        if (settingCourseworkSemester || savingCoursework
                                 || position < 0
                                 || position >= courseworkSemesterOptions.size()) {
                             return;
@@ -2959,9 +3411,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
         selectedCourseworkSemester = semester;
 
-        getSharedPreferences(
-                "SHelperAcademic",
-                MODE_PRIVATE)
+        AcademicDataStore.preferences(this, KIND)
                 .edit()
                 .putString(
                         "selectedCourseworkSemester",
@@ -3005,9 +3455,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         ArrayList<CourseRecord> result = new ArrayList<>();
 
         SharedPreferences timetablePreferences =
-                getSharedPreferences(
-                        "TimetableData",
-                        MODE_PRIVATE);
+                TimetableStore.preferences(this);
 
         // Read the timetable saved for the same semester selected
         // for the SPMP coursework results.
@@ -3095,6 +3543,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
     private void showTimetableSubjectPicker() {
 
+        if (savingCoursework || processingCoursework || !AssignmentStore.isCurrent(ownerUid)) return;
         String semester = getSelectedSemester();
 
         if (semester.isEmpty()) {
@@ -3194,7 +3643,8 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                     }
                 };
 
-        new AlertDialog.Builder(this)
+        pickingSubject = true;
+        AlertDialog pickerDialog = new AlertDialog.Builder(this)
                 .setTitle("Choose from " + semester + " Timetable")
                 .setAdapter(adapter, (dialog, which) -> {
 
@@ -3229,7 +3679,12 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                         "Add Manually",
                         (dialog, which) -> showSubjectEditor(null))
                 .setNegativeButton("Cancel", null)
-                .show();
+                .create();
+        pickerDialog.setOnDismissListener(d -> {
+            pickingSubject = false;
+            refreshSavedCoursework();
+        });
+        pickerDialog.show();
     }
 
 
@@ -3239,6 +3694,8 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
     private void showSubjectEditor(CourseRecord record) {
 
+        if (savingCoursework || processingCoursework || !AssignmentStore.isCurrent(ownerUid)) return;
+        editingCoursework = true;
         boolean addingNewSubject = (record == null);
 
         if (addingNewSubject) {
@@ -3586,6 +4043,10 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
                         .create();
 
+        dialog.setOnDismissListener(d -> {
+            editingCoursework = false;
+            if (!reviewingCoursework) refreshSavedCoursework();
+        });
         dialog.setOnShowListener(d -> {
 
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -3689,6 +4150,8 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                         editedRecord.assessments.clear();
 
                         editedRecord.assessments.addAll(updatedAssessments);
+                        // The user has explicitly reviewed this subject.
+                        editedRecord.ocrNeedsReview = false;
 
                         editedRecord.subjectName = name;
 
@@ -3720,6 +4183,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
 
     private void confirmSubjects() {
 
+        if (savingCoursework || processingCoursework || !reviewingCoursework || !AssignmentStore.isCurrent(ownerUid)) return;
         String semester = getSelectedSemester();
 
         if (semester.isEmpty()) {
@@ -3758,6 +4222,12 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                             "Please review all subjects.",
                             Toast.LENGTH_LONG).show();
 
+                    return;
+                }
+
+                if (record.ocrNeedsReview) {
+                    Toast.makeText(this, "Review the marks for " + record.subjectName
+                            + " using the edit button before confirming.", Toast.LENGTH_LONG).show();
                     return;
                 }
 
@@ -3815,51 +4285,32 @@ public class CourseworkOCRActivity extends AppCompatActivity {
                 subjectArray.put(subject);
             }
 
-            SharedPreferences academicPreferences =
-                    getSharedPreferences(
-                            "SHelperAcademic",
-                            MODE_PRIVATE);
-
-            SharedPreferences.Editor editor =
-                    academicPreferences.edit();
-
-            // Always save the subjects under the selected SPMP semester.
-            editor.putString(
-                    getSemesterConfirmedSubjectsKey(semester),
-                    subjectArray.toString());
-
-            editor.putString(
-                    "confirmed_subjects_semester_" + getSemesterSuffix(semester),
-                    subjectArray.toString());
-
-            // Update legacy shared data only if this is also the
-            // currently selected timetable semester. This prevents
-            // historical SPMP uploads from replacing current subjects.
-            if (semester.equals(getCurrentTimetableSemester())) {
-
-                editor.putString(
-                        "confirmed_subjects",
-                        subjectArray.toString());
-
-                editor.putString(
-                        "confirmed_subjects_semester",
-                        semester);
-            }
-
-            editor.putString(
-                    "last_confirmed_coursework_semester",
-                    semester);
-
-            editor.apply();
-            hasSavedCoursework = true;
-            reviewingCoursework = false;
-            showOCRStatus();
-            displayResults();
-
-            Toast.makeText(
-                    this,
-                    semester + " subjects confirmed successfully!",
-                    Toast.LENGTH_LONG).show();
+            int n = extractSemesterNumber(semester);
+            JSONObject data = new JSONObject();
+            data.put("semester", n);
+            data.put("subjects", subjectArray);
+            data.put("subjectCount", subjectArray.length());
+            setSavingCoursework(true);
+            tvCourseworkOCRStatus.setText("Saving coursework to Firebase...");
+            AcademicDataStore.save(this, KIND, ownerUid, n, data, baseRevision)
+                    .addOnCompleteListener(task -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        setSavingCoursework(false);
+                        if (!AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+                        if (!task.isSuccessful()) {
+                            android.util.Log.e("CourseworkOCR", "Save failed", task.getException());
+                            if (AcademicDataStore.isConflict(task.getException())) {
+                                tvCourseworkOCRStatus.setText("A newer semester record exists. Your changes have not been saved.");
+                                new AlertDialog.Builder(this).setTitle("Coursework changed on another device")
+                                        .setMessage("Reloading will discard this unconfirmed draft.")
+                                        .setPositiveButton("Reload", (d, w) -> loadSavedCoursework())
+                                        .setNegativeButton("Keep draft", null).show();
+                            } else tvCourseworkOCRStatus.setText("Not saved. Check your connection and try again.");
+                            return;
+                        }
+                        loadSavedCoursework();
+                        Toast.makeText(this, semester + " coursework saved and synced", Toast.LENGTH_LONG).show();
+                    });
 
         } catch (org.json.JSONException e) {
 
@@ -3875,6 +4326,15 @@ public class CourseworkOCRActivity extends AppCompatActivity {
     // CLEAR PREVIOUS RESULTS
     // =========================================
 
+    private void setSavingCoursework(boolean busy) {
+        savingCoursework = busy;
+        btnUploadCoursework.setEnabled(!busy);
+        btnAddMissingSubject.setEnabled(!busy);
+        btnConfirmSubjects.setEnabled(!busy);
+        btnConfirmSubjects.setText(busy ? "Syncing..." : (hasSavedCoursework ? "Save Changes" : "Confirm Subjects"));
+        if (spinnerCourseworkSemester != null) spinnerCourseworkSemester.setEnabled(!busy);
+    }
+
     private void clearPreviousResults() {
 
         ocrLines.clear();
@@ -3886,6 +4346,7 @@ public class CourseworkOCRActivity extends AppCompatActivity {
         displayedResults.clear();
 
         tileTops.clear();
+        visualTables.clear();
 
         if (resultAdapter != null) {
 

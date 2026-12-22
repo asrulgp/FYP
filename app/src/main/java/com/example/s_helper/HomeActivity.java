@@ -27,6 +27,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONException;
@@ -71,9 +75,20 @@ public class HomeActivity extends AppCompatActivity {
     ImageButton btnNotification;
     private TextView tvNotificationBadge;
     private SharedPreferences notificationPreferences;
+    private String homeOwnerUid;
+    private SharedPreferences assignmentPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener assignmentListener =
+            (prefs, key) -> {
+                if (AssignmentStore.KEY.equals(key) || AssignmentStore.SYNC_STATUS.equals(key)) {
+                    if (!AssignmentStore.isCurrent(homeOwnerUid)) return;
+                    updateAssignmentDashboard();
+                    if (AssignmentStore.SYNCED.equals(AssignmentStore.syncStatus(this))) checkOverdueAssignments();
+                }
+            };
     private final SharedPreferences.OnSharedPreferenceChangeListener notificationListener =
             (preferences, key) -> {
-                if ("notifications".equals(key)) updateNotificationBadge();
+                if (NotificationStore.KEY.equals(key) && AssignmentStore.isCurrent(homeOwnerUid))
+                    updateNotificationBadge();
             };
 
     ListView lvTodayClasses;
@@ -165,7 +180,7 @@ public class HomeActivity extends AppCompatActivity {
         // Optional lookup keeps compatibility with older activity_home layouts.
         int badgeId = getResources().getIdentifier("tvNotificationBadge", "id", getPackageName());
         if (badgeId != 0) tvNotificationBadge = findViewById(badgeId);
-        notificationPreferences = getSharedPreferences("NotificationData", MODE_PRIVATE);
+        // Account-specific preferences are connected in onResume().
 
         // Connect timetable ListView
 
@@ -319,6 +334,19 @@ public class HomeActivity extends AppCompatActivity {
     protected void onResume() {
 
         super.onResume();
+
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            returnToLogin();
+            return;
+        }
+
+        homeOwnerUid = AssignmentStore.uid();
+        NotificationStore.start(this);
+        AssignmentStore.start(this);
+        AcademicCalendarStore.start(this);
+        assignmentPreferences = AssignmentStore.preferences(this);
+        assignmentPreferences.registerOnSharedPreferenceChangeListener(assignmentListener);
+        notificationPreferences = NotificationStore.preferences(this);
         notificationPreferences.registerOnSharedPreferenceChangeListener(notificationListener);
         refreshHome();
         checkOverdueAssignments();
@@ -332,6 +360,7 @@ public class HomeActivity extends AppCompatActivity {
     private void refreshHome() {
 
         updateGreeting();
+        loadStudentName();
 
         displayTodayTimetable();
 
@@ -379,9 +408,21 @@ public class HomeActivity extends AppCompatActivity {
 
     private void updateAssignmentDashboard() {
 
-        SharedPreferences preferences =
-                getSharedPreferences(
-                        "AssignmentData", MODE_PRIVATE);
+        SharedPreferences preferences = AssignmentStore.preferences(this);
+        if (!AssignmentStore.hasSnapshot(this)) {
+            tvTotal.setText("—");
+            tvCompleted.setText("—");
+            tvInProgress.setText("—");
+            tvOverdue.setText("—");
+            urgentAssignmentId = null;
+            tvUrgentStatus.setText("Assignment Reminder");
+            tvUrgentTitle.setText(AssignmentStore.ERROR.equals(AssignmentStore.syncStatus(this))
+                    ? "Unable to sync assignments" : "Loading assignments...");
+            tvUrgentSubject.setVisibility(View.GONE);
+            tvUrgentDeadline.setVisibility(View.GONE);
+            btnViewAssignment.setVisibility(View.GONE);
+            return;
+        }
 
         String savedAssignments =
                 preferences.getString(
@@ -683,6 +724,9 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (assignmentPreferences != null) {
+            assignmentPreferences.unregisterOnSharedPreferenceChangeListener(assignmentListener);
+        }
         if (notificationPreferences != null) {
             notificationPreferences.unregisterOnSharedPreferenceChangeListener(notificationListener);
         }
@@ -700,24 +744,54 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void openProfile() {
-        // Use the existing profile activity if it is registered in this project.
-        Intent profile = new Intent();
-        profile.setClassName(this, getPackageName() + ".ProfileActivity");
-        try {
-            startActivity(profile);
-        } catch (android.content.ActivityNotFoundException e) {
-            // Older builds expose academic performance in place of a profile screen.
-            startActivity(new Intent(this, AcademicPerformanceActivity.class));
+        startActivity(new Intent(this, ProfileActivity.class));
+    }
+
+    // Retrieve the name of the student currently signed in.
+    private void loadStudentName() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            returnToLogin();
+            return;
         }
+
+        String uid = user.getUid();
+        tvStudentName.setText("Student");
+
+        FirebaseFirestore.getInstance().collection("users")
+                .document(uid)
+                .get()
+                .addOnSuccessListener(this, document -> {
+                    FirebaseUser current = FirebaseAuth.getInstance().getCurrentUser();
+                    if (current == null || !uid.equals(current.getUid())) return;
+
+                    String name = document.getString("fullName");
+                    if (name != null && !name.trim().isEmpty()) {
+                        tvStudentName.setText(name);
+                    }
+                })
+                .addOnFailureListener(this, e ->
+                        Log.e("HomeActivity", "Unable to load student name", e));
+    }
+
+    private void returnToLogin() {
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 
     // Reconstructed aggregate overdue alert, using the existing notification history.
     private void checkOverdueAssignments() {
+        final String owner = homeOwnerUid;
+        if (!AssignmentStore.isCurrent(owner)
+                || !AssignmentStore.SYNCED.equals(AssignmentStore.syncStatus(this))) return;
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         int count = 0;
         ArrayList<String> keys = new ArrayList<>();
         try {
-            JSONArray list = new JSONArray(getSharedPreferences("AssignmentData", MODE_PRIVATE)
+            JSONArray list = new JSONArray(AssignmentStore.preferences(this)
                     .getString("assignments", "[]"));
             long now = System.currentTimeMillis();
             for (int i = 0; i < list.length(); i++) {
@@ -733,7 +807,7 @@ public class HomeActivity extends AppCompatActivity {
             Log.e("HomeActivity", "Unable to check overdue assignments", e);
             return;
         }
-        SharedPreferences state = getSharedPreferences("HomeOverdueState", MODE_PRIVATE);
+        SharedPreferences state = AssignmentStore.userPreferences(this, "HomeOverdueStateV2");
         if (count == 0) {
             if (manager != null) manager.cancel(1002);
             state.edit().remove("signature").apply();
@@ -745,8 +819,9 @@ public class HomeActivity extends AppCompatActivity {
         String title = "Overdue Assignment";
         String message = count == 1 ? "You have 1 overdue assignment."
                 : "You have " + count + " overdue assignments.";
-        String historyId = NotificationStore.saveNotification(this, title, message, "", true);
-        if (historyId == null) return;
+        String historyId = NotificationStore.saveEvent(this, owner, "overdue|" + signature,
+                title, message, "", true, System.currentTimeMillis());
+        if (historyId == null || !AssignmentStore.isCurrent(owner)) return;
         state.edit().putString("signature", signature).apply();
         if (manager == null) return;
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
@@ -759,6 +834,7 @@ public class HomeActivity extends AppCompatActivity {
         Intent open = new Intent(this, NotificationActivity.class);
         open.setData(Uri.parse("shelper://overdue/" + Uri.encode(historyId)));
         open.putExtra("fromSystemNotification", true);
+        open.putExtra("ownerUid", owner);
         open.putExtra("notificationHistoryId", historyId);
         open.putExtra("assignmentId", "");
         open.putExtra("overdue", true);

@@ -2,7 +2,7 @@ package com.example.s_helper;
 
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.SharedPreferences;
+import android.app.Activity;
 import android.text.InputType;
 import android.view.View;
 import android.widget.EditText;
@@ -47,19 +47,23 @@ public class CGPATargetPlanner {
 
         // Retrieve actual academic results
 
-        SharedPreferences preferences =
-                context.getSharedPreferences(
-                        "CGPAData",
-                        Context.MODE_PRIVATE);
-
+        AcademicDataStore.start(context, AcademicDataStore.Kind.ESTIMATE);
+        final String ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) return;
+        TargetStore.start(context);
+        if (!TargetStore.ready(context)) {
+            Toast.makeText(context, "Wait for the planner to sync.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String goalRevision = TargetStore.revision(context, selectedSemester);
+        if (!AcademicDataStore.hasSnapshot(context, AcademicDataStore.Kind.ESTIMATE)
+                && selectedSemester > 1) {
+            Toast.makeText(context, "Waiting for academic results to sync. Try again shortly.", Toast.LENGTH_LONG).show();
+            return;
+        }
         JSONArray results;
-
         try {
-
-            results = new JSONArray(
-                    preferences.getString(
-                            "subjects", "[]"));
-
+            results = AcademicDataStore.allSubjects(context, AcademicDataStore.Kind.ESTIMATE);
         } catch (JSONException e) {
 
             Toast.makeText(
@@ -205,15 +209,7 @@ public class CGPATargetPlanner {
 
         // Retrieve previously saved CGPA goal
 
-        SharedPreferences goalPreferences =
-                context.getSharedPreferences(
-                        "CGPATargetData",
-                        Context.MODE_PRIVATE);
-
-        double savedCGPAGoal =
-                goalPreferences.getInt(
-                        "semester_" + selectedSemester,
-                        350) / 100.0;
+        double savedCGPAGoal = TargetStore.cgpaGoal(context, selectedSemester, 350) / 100.0;
 
         // Create dialog layout
 
@@ -453,31 +449,33 @@ public class CGPATargetPlanner {
                                     return;
                                 }
 
-                                // Save desired CGPA goal
-
-                                goalPreferences.edit()
-
-                                        .putInt(
-                                                "semester_"
-                                                        + selectedSemester,
-
-                                                (int) Math.round(
-                                                        desiredCGPA * 100))
-
-                                        .apply();
-
-                                dialog.dismiss();
-
-                                // Calculate required semester GPA
-
-                                calculateTarget(
-                                        context,
-                                        completedCredits,
-                                        completedCreditPoints,
-                                        completedCGPA,
-                                        currentCredits,
-                                        desiredCGPA,
-                                        listener);
+                                if (!AssignmentStore.isCurrent(ownerUid)) return;
+                                final int credits = currentCredits;
+                                final double desired = desiredCGPA;
+                                dialog.setCancelable(false);
+                                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+                                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+                                TargetStore.saveCgpaGoal(context, ownerUid, selectedSemester,
+                                        (int) Math.round(desired * 100), goalRevision)
+                                        .addOnCompleteListener(task -> {
+                                            if (!AssignmentStore.isCurrent(ownerUid)) return;
+                                            if (context instanceof Activity
+                                                    && (((Activity) context).isFinishing() || ((Activity) context).isDestroyed())) return;
+                                            if (!dialog.isShowing()) return;
+                                            dialog.setCancelable(true);
+                                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                                            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+                                            if (!task.isSuccessful()) {
+                                                Toast.makeText(context, TargetStore.errorMessage(task.getException()),
+                                                        Toast.LENGTH_LONG).show();
+                                                return;
+                                            }
+                                            dialog.dismiss();
+                                            Toast.makeText(context, "CGPA goal saved and synced", Toast.LENGTH_SHORT).show();
+                                            calculateTarget(context, completedCredits, completedCreditPoints,
+                                                    completedCGPA, credits, desired, listener,
+                                                    ownerUid, selectedSemester, task.getResult());
+                                        });
                             }
                         });
     }
@@ -491,7 +489,8 @@ public class CGPATargetPlanner {
             double previousCGPA,
             int currentCredits,
             double desiredCGPA,
-            OnGoalSelected listener) {
+            OnGoalSelected listener,
+            String ownerUid, int selectedSemester, String expectedRevision) {
 
         int totalCredits =
                 previousCredits + currentCredits;
@@ -600,6 +599,13 @@ public class CGPATargetPlanner {
                                         DialogInterface dialog,
                                         int which) {
 
+                                    if (!AssignmentStore.isCurrent(ownerUid)) return;
+                                    if (!java.util.Objects.equals(expectedRevision,
+                                            TargetStore.revision(context, selectedSemester))) {
+                                        Toast.makeText(context, "The semester changed. Reopen CGPA Target and try again.",
+                                                Toast.LENGTH_LONG).show();
+                                        return;
+                                    }
                                     if (listener != null) {
 
                                         listener.onGoalSelected(

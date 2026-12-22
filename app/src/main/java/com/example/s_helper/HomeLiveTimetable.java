@@ -38,6 +38,12 @@ public final class HomeLiveTimetable {
     private final ArrayList<Row> rows = new ArrayList<>();
     private final BaseAdapter adapter;
     private boolean running;
+    private SharedPreferences timetablePreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener timetableListener =
+            (prefs, key) -> {
+                if (running && ("timetable".equals(key) || "selectedSemester".equals(key)
+                        || TimetableStore.SYNC_STATUS.equals(key))) refresh();
+            };
     private String previousOrder = "";
 
     public HomeLiveTimetable(Context context, ListView list, TextView date) {
@@ -67,12 +73,17 @@ public final class HomeLiveTimetable {
 
     public void start() {
         stop();
+        TimetableStore.start(context);
+        timetablePreferences = TimetableStore.preferences(context);
+        timetablePreferences.registerOnSharedPreferenceChangeListener(timetableListener);
         running = true;
         tick.run();
     }
 
     public void stop() {
         running = false;
+        if (timetablePreferences != null)
+            timetablePreferences.unregisterOnSharedPreferenceChangeListener(timetableListener);
         handler.removeCallbacks(tick);
     }
 
@@ -86,17 +97,18 @@ public final class HomeLiveTimetable {
         dateFormat.setTimeZone(MYT);
         date.setText(dateFormat.format(now.getTime()));
 
-        SharedPreferences prefs = context.getSharedPreferences("TimetableData", Context.MODE_PRIVATE);
-        String semester = prefs.getString("selectedSemester", "");
-        String raw = semester.trim().isEmpty()
-                ? prefs.getString("timetable", "")
-                : prefs.getString("timetable_" + semester.toLowerCase(Locale.ROOT).replace(" ", "_"), "");
-        if (raw == null) raw = "";
+        String raw = TimetableStore.selectedText(context);
         ArrayList<Session> sessions = parse(raw, today);
         Collections.sort(sessions, (a, b) -> Integer.compare(a.start, b.start));
         ArrayList<Row> updated = new ArrayList<>();
         if (raw.trim().isEmpty()) {
-            updated.add(Row.message("No timetable uploaded", "Open Timetable to confirm your schedule."));
+            if (TimetableStore.ERROR.equals(TimetableStore.syncStatus(context))) {
+                updated.add(Row.message("Unable to sync timetable", "Check your connection and reopen Home."));
+            } else if (!TimetableStore.hasSnapshot(context)) {
+                updated.add(Row.message("Loading timetable", "Waiting for Firebase"));
+            } else {
+                updated.add(Row.message("No timetable uploaded", "Open Timetable to confirm your schedule."));
+            }
         } else if (sessions.isEmpty()) {
             updated.add(Row.message("No scheduled classes today", "Check Timetable for your weekly schedule."));
         } else {

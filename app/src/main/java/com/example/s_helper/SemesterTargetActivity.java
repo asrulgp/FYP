@@ -58,6 +58,15 @@ public class SemesterTargetActivity extends AppCompatActivity {
     int selectedSemester = 1;
 
     double targetGPA = 3.50;
+    private String ownerUid;
+    private SharedPreferences cloudPreferences;
+    private boolean savingGoalOrDelete;
+    private boolean initialCloudSelection;
+    private final SharedPreferences.OnSharedPreferenceChangeListener cloudListener = (prefs, key) -> {
+        if ((AcademicDataStore.SYNC_STATUS.equals(key) || AcademicDataStore.SYNC_VERSION.equals(key))
+                && AssignmentStore.isCurrent(ownerUid) && !isFinishing() && !isDestroyed())
+            refreshCloudTargets();
+    };
 
     String[] semesters = {
             "Semester 1",
@@ -72,6 +81,12 @@ public class SemesterTargetActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
 
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) { finish(); return; }
+        TargetStore.start(this);
+        cloudPreferences = TargetStore.preferences(this);
+        initialCloudSelection = savedInstanceState == null && !TargetStore.hasSnapshot(this);
+        AcademicDataStore.start(this, AcademicDataStore.Kind.ESTIMATE);
 
         WindowCompat.setDecorFitsSystemWindows(
                 getWindow(), false);
@@ -202,9 +217,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
 
                         selectedSemester = position + 1;
 
-                        loadGPAGoal();
-
-                        loadSavedTargets();
+                        refreshCloudTargets();
                     }
 
                     @Override
@@ -222,7 +235,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
                     @Override
                     public void onClick(View v) {
 
-                        showGPAGoalDialog();
+                        if (canWrite()) showGPAGoalDialog();
                     }
                 });
 
@@ -234,6 +247,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
                     @Override
                     public void onClick(View v) {
 
+                        if (!canWrite()) return;
                         Intent intent = new Intent(
                                 SemesterTargetActivity.this,
                                 TargetPlannerActivity.class);
@@ -253,11 +267,12 @@ public class SemesterTargetActivity extends AppCompatActivity {
                     @Override
                     public void onClick(View v) {
 
+                        if (!canWrite()) return;
                         GradeRecommendation.showRecommendations(
 
                                 SemesterTargetActivity.this,
 
-                                targetList,
+                                new ArrayList<>(targetList),
 
                                 targetGPA,
 
@@ -298,7 +313,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
                     }
                 });
 
-        loadSavedTargets();
+        refreshCloudTargets();
     }
 
     // Preserve selected semester
@@ -319,55 +334,83 @@ public class SemesterTargetActivity extends AppCompatActivity {
     protected void onResume() {
 
         super.onResume();
+        if (cloudPreferences == null || !AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+        TargetStore.start(this);
+        AcademicDataStore.start(this, AcademicDataStore.Kind.ESTIMATE);
+        cloudPreferences.registerOnSharedPreferenceChangeListener(cloudListener);
+        refreshCloudTargets();
+    }
 
+    @Override protected void onPause() {
+        if (cloudPreferences != null) cloudPreferences.unregisterOnSharedPreferenceChangeListener(cloudListener);
+        super.onPause();
+    }
+
+    private boolean canWrite() {
+        if (!AssignmentStore.isCurrent(ownerUid) || savingGoalOrDelete) return false;
+        if (!TargetStore.ready(this)) {
+            Toast.makeText(this, "Wait for Firebase to sync. Check your connection.", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        return true;
+    }
+
+    private void refreshCloudTargets() {
+        if (initialCloudSelection && TargetStore.hasSnapshot(this)) {
+            initialCloudSelection = false;
+            selectedSemester = getLatestTargetSemester();
+            spinnerTargetSemester.setSelection(selectedSemester - 1);
+        }
         loadGPAGoal();
-
         loadSavedTargets();
+        boolean ready = TargetStore.ready(this) && !savingGoalOrDelete;
+        btnChangeGPAGoal.setEnabled(ready);
+        btnAddSemesterTarget.setEnabled(ready);
+        btnRecommendGrades.setEnabled(ready);
+        btnCheckAKJ.setEnabled(TargetStore.hasSnapshot(this));
+        if (savingGoalOrDelete) {
+            tvSemesterTargetStatus.setText("Saving to Firebase...");
+        } else if (!TargetStore.hasSnapshot(this)) {
+            tvSemesterTargetStatus.setText(AcademicDataStore.ERROR.equals(TargetStore.syncStatus(this))
+                    ? "Unable to sync targets. Reopen after checking your connection."
+                    : "Loading targets from Firebase...");
+        } else if (!TargetStore.ready(this)) {
+            tvSemesterTargetStatus.setText("Saved targets shown. Waiting for Firebase to sync.");
+        }
     }
 
     // Load saved GPA goal for selected semester
 
     private void loadGPAGoal() {
-
-        SharedPreferences preferences =
-                getSharedPreferences(
-                        "GPAGoalData",
-                        MODE_PRIVATE);
-
-        targetGPA =
-                preferences.getInt(
-                        "semester_" + selectedSemester,
-                        350) / 100.0;
+        targetGPA = TargetStore.gpaGoal(this, selectedSemester, 350) / 100.0;
     }
 
-    // Save GPA goal for selected semester
-
-    private void saveGPAGoal(double goal) {
-
-        SharedPreferences preferences =
-                getSharedPreferences(
-                        "GPAGoalData",
-                        MODE_PRIVATE);
-
-        int goalValue =
-                (int) Math.round(goal * 100);
-
-        preferences.edit()
-
-                .putInt(
-                        "semester_" + selectedSemester,
-                        goalValue)
-
-                .apply();
-
-        targetGPA = goalValue / 100.0;
-
-        calculateProjectedGPA();
-
-        Toast.makeText(
-                this,
-                "GPA goal updated",
-                Toast.LENGTH_SHORT).show();
+    private void saveGPAGoal(double goal, int semester, String expectedRevision, AlertDialog inputDialog) {
+        if (!canWrite()) return;
+        savingGoalOrDelete = true;
+        if (inputDialog != null) {
+            inputDialog.setCancelable(false);
+            inputDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            inputDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+        }
+        refreshCloudTargets();
+        TargetStore.saveGpaGoal(this, ownerUid, semester, (int) Math.round(goal * 100), expectedRevision)
+                .addOnCompleteListener(task -> {
+                    savingGoalOrDelete = false;
+                    if (!AssignmentStore.isCurrent(ownerUid) || isFinishing() || isDestroyed()) return;
+                    if (inputDialog != null && inputDialog.isShowing()) {
+                        inputDialog.setCancelable(true);
+                        inputDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                        inputDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+                    }
+                    refreshCloudTargets();
+                    if (task.isSuccessful()) {
+                        if (inputDialog != null) inputDialog.dismiss();
+                        Toast.makeText(this, "GPA goal saved and synced", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, TargetStore.errorMessage(task.getException()), Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 
     // Display GPA goal selection
@@ -375,6 +418,8 @@ public class SemesterTargetActivity extends AppCompatActivity {
     // Display GPA and CGPA goal selection
 
     private void showGPAGoalDialog() {
+        final int goalSemester = selectedSemester;
+        final String goalRevision = TargetStore.revision(this, goalSemester);
 
         String[] options = {
                 "Dekan GPA Target (3.50)",
@@ -399,15 +444,15 @@ public class SemesterTargetActivity extends AppCompatActivity {
 
                                 if (which == 0) {
 
-                                    saveGPAGoal(3.50);
+                                    saveGPAGoal(3.50, goalSemester, goalRevision, null);
 
                                 } else if (which == 1) {
 
-                                    saveGPAGoal(4.00);
+                                    saveGPAGoal(4.00, goalSemester, goalRevision, null);
 
                                 } else if (which == 2) {
 
-                                    showCustomGPADialog();
+                                    showCustomGPADialog(goalSemester, goalRevision);
 
                                 } else if (which == 3) {
 
@@ -415,9 +460,9 @@ public class SemesterTargetActivity extends AppCompatActivity {
 
                                             SemesterTargetActivity.this,
 
-                                            selectedSemester,
+                                            goalSemester,
 
-                                            targetList,
+                                            new ArrayList<>(targetList),
 
                                             new CGPATargetPlanner.OnGoalSelected() {
 
@@ -425,7 +470,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
                                                 public void onGoalSelected(
                                                         double requiredGPA) {
 
-                                                    saveGPAGoal(requiredGPA);
+                                                    saveGPAGoal(requiredGPA, goalSemester, TargetStore.revision(SemesterTargetActivity.this, goalSemester), null);
                                                 }
                                             });
                                 }
@@ -439,7 +484,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
 
     // Custom GPA input dialog
 
-    private void showCustomGPADialog() {
+    private void showCustomGPADialog(int goalSemester, String goalRevision) {
 
         LinearLayout layout =
                 new LinearLayout(this);
@@ -555,9 +600,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
                                     return;
                                 }
 
-                                saveGPAGoal(customGPA);
-
-                                dialog.dismiss();
+                                saveGPAGoal(customGPA, goalSemester, goalRevision, dialog);
                             }
                         });
     }
@@ -761,6 +804,8 @@ public class SemesterTargetActivity extends AppCompatActivity {
 
     private void showManageTargetDialog(
             JSONObject target) {
+        if (!canWrite()) return;
+        final String manageRevision = TargetStore.revision(this, target.optInt("semester"));
 
         String[] options = {
                 "Edit Target",
@@ -787,7 +832,7 @@ public class SemesterTargetActivity extends AppCompatActivity {
 
                                 } else if (which == 1) {
 
-                                    confirmDeleteTarget(target);
+                                    confirmDeleteTarget(target, manageRevision);
                                 }
                             }
                         })
@@ -818,62 +863,39 @@ public class SemesterTargetActivity extends AppCompatActivity {
 
     // Confirm before deleting
 
-    private void confirmDeleteTarget(
-            JSONObject target) {
-
-        String subjectName =
-                target.optString("subjectName");
-
-        int semester =
-                target.optInt("semester");
-
-        new AlertDialog.Builder(this)
-
+    private void confirmDeleteTarget(JSONObject target, String expectedRevision) {
+        String subjectName = target.optString("subjectName");
+        int semester = target.optInt("semester");
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Delete Target")
-
-                .setMessage(
-                        "Are you sure you want to delete "
-                                + subjectName
-                                + " from Semester "
-                                + semester + "?")
-
-                .setPositiveButton(
-                        "Delete",
-
-                        new DialogInterface.OnClickListener() {
-
-                            @Override
-                            public void onClick(
-                                    DialogInterface dialog,
-                                    int which) {
-
-                                boolean deleted =
-                                        TargetStore.deleteTarget(
-                                                SemesterTargetActivity.this,
-                                                subjectName,
-                                                semester);
-
-                                if (deleted) {
-
-                                    Toast.makeText(
-                                            SemesterTargetActivity.this,
-                                            "Target deleted",
-                                            Toast.LENGTH_SHORT).show();
-
-                                    loadSavedTargets();
-
-                                } else {
-
-                                    Toast.makeText(
-                                            SemesterTargetActivity.this,
-                                            "Unable to delete target",
-                                            Toast.LENGTH_SHORT).show();
-                                }
-                            }
-                        })
-
+                .setMessage("Are you sure you want to delete " + subjectName
+                        + " from Semester " + semester + "?")
+                .setPositiveButton("Delete", null)
                 .setNegativeButton("Cancel", null)
-
-                .show();
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!canWrite()) return;
+            savingGoalOrDelete = true;
+            dialog.setCancelable(false);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+            refreshCloudTargets();
+            TargetStore.deleteTarget(this, ownerUid, subjectName, semester, expectedRevision)
+                    .addOnCompleteListener(task -> {
+                        savingGoalOrDelete = false;
+                        if (!AssignmentStore.isCurrent(ownerUid) || isFinishing() || isDestroyed()) return;
+                        refreshCloudTargets();
+                        dialog.setCancelable(true);
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+                        if (task.isSuccessful()) {
+                            dialog.dismiss();
+                            Toast.makeText(this, "Target deleted and synced", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(this, TargetStore.errorMessage(task.getException()), Toast.LENGTH_LONG).show();
+                        }
+                    });
+        });
     }
 }

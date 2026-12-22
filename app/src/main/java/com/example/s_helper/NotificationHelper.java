@@ -1,4 +1,3 @@
-
 package com.example.s_helper;
 
 import android.Manifest;
@@ -75,10 +74,23 @@ public class NotificationHelper {
             String message,
             String assignmentId) {
 
+        String ownerUid = AssignmentStore.uid();
+        return showNotification(context, notificationId, title, message, assignmentId,
+                ownerUid, "generic|" + java.util.UUID.randomUUID(), System.currentTimeMillis());
+    }
+
+    // Persist the in-app event even while offline or with OS alerts disabled.
+    public static boolean showNotification(Context context, int notificationId,
+            String title, String message, String assignmentId, String ownerUid,
+            String eventKey, long scheduledTime) {
+        if (!AssignmentStore.isCurrent(ownerUid)) return false;
+        boolean overdue = notificationId == 1002 && assignmentId == null;
+        String historyId = NotificationStore.saveEvent(context, ownerUid,
+                "assignment|" + eventKey, title, message, assignmentId, overdue, scheduledTime);
+        if (historyId == null || !AssignmentStore.isCurrent(ownerUid)) return false;
         createNotificationChannel(context);
 
-
-        // Check notification permission
+        // Permission controls the Android alert, not the saved in-app history.
 
         if (Build.VERSION.SDK_INT >=
                 Build.VERSION_CODES.TIRAMISU) {
@@ -88,34 +100,12 @@ public class NotificationHelper {
                     Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
 
-                return false;
+                return true; // In-app history was successfully persisted.
             }
         }
 
-        if (!NotificationManagerCompat.from(context)
-                .areNotificationsEnabled()) {
-
-            return false;
-        }
-
-
-        // Identify overdue notification
-
-        boolean overdue =
-                notificationId == 1002
-                        && assignmentId == null;
-
-
-        // Save notification history
-
-        String historyId =
-                NotificationStore.saveNotification(
-                        context,
-                        title,
-                        message,
-                        assignmentId,
-                        overdue);
-
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return true;
+        if (!AssignmentStore.isCurrent(ownerUid)) return false;
 
         // Open NotificationActivity first
 
@@ -123,6 +113,7 @@ public class NotificationHelper {
                 context,
                 NotificationActivity.class);
 
+        intent.putExtra("ownerUid", ownerUid);
         intent.putExtra(
                 "fromSystemNotification", true);
 
@@ -138,7 +129,7 @@ public class NotificationHelper {
         intent.setData(
                 Uri.parse(
                         "shelper://notification/"
-                                + notificationId));
+                                + Uri.encode(ownerUid) + "/" + notificationId));
 
         intent.setFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK
@@ -187,9 +178,12 @@ public class NotificationHelper {
 
         // Display notification
 
-        NotificationManagerCompat.from(context)
-                .notify(notificationId, builder.build());
-
-        return true;
+        try {
+            if (AssignmentStore.isCurrent(ownerUid))
+                NotificationManagerCompat.from(context).notify(notificationId, builder.build());
+        } catch (SecurityException error) {
+            android.util.Log.w("NotificationHelper", "Android notification disabled", error);
+        }
+        return true; // Durable local event exists even if the OS alert could not be posted.
     }
 }

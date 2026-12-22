@@ -1,6 +1,7 @@
 package com.example.s_helper;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.TextView;
@@ -20,9 +21,20 @@ public class AcademicPerformanceActivity extends AppCompatActivity {
     private TextView tvLatestGPA, tvOverallCGPA, tvLatestSemester, tvPerformanceAnalysis;
     private PerformanceTrendView performanceTrend;
 
+    private String ownerUid;
+    private SharedPreferences cloudPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener cloudListener = (p, key) -> {
+        if ((AcademicDataStore.SYNC_VERSION.equals(key) || AcademicDataStore.SYNC_STATUS.equals(key))
+                && AssignmentStore.isCurrent(ownerUid) && !isFinishing() && !isDestroyed()) loadAcademicResults();
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) { finish(); return; }
+        AcademicDataStore.start(this, AcademicDataStore.Kind.FINAL);
+        cloudPreferences = AcademicDataStore.preferences(this, AcademicDataStore.Kind.FINAL);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_academic_performance);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -49,7 +61,15 @@ public class AcademicPerformanceActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (cloudPreferences == null || !AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+        AcademicDataStore.start(this, AcademicDataStore.Kind.FINAL);
+        cloudPreferences.registerOnSharedPreferenceChangeListener(cloudListener);
         loadAcademicResults();
+    }
+
+    @Override protected void onPause() {
+        if (cloudPreferences != null) cloudPreferences.unregisterOnSharedPreferenceChangeListener(cloudListener);
+        super.onPause();
     }
 
     private void loadAcademicResults() {
@@ -57,7 +77,11 @@ public class AcademicPerformanceActivity extends AppCompatActivity {
             ArrayList<JSONObject> results = SemesterHistoryActivity.loadResults(this);
             performanceTrend.setResults(results);
             if (results.isEmpty()) {
-                showEmpty("No results yet", "Upload a final result PDF to track your progress.", "#65758B");
+                if (AcademicDataStore.ERROR.equals(AcademicDataStore.syncStatus(this, AcademicDataStore.Kind.FINAL)))
+                    showEmpty("Sync unavailable", "Check your connection and reopen this page.", "#65758B");
+                else if (!AcademicDataStore.hasSnapshot(this, AcademicDataStore.Kind.FINAL))
+                    showEmpty("Loading results", "Waiting for Firebase.", "#65758B");
+                else showEmpty("No results yet", "Upload a final result PDF to track your progress.", "#65758B");
                 return;
             }
             JSONObject latest = results.get(0);

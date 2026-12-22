@@ -1,4 +1,3 @@
-
 package com.example.s_helper;
 
 import android.content.Context;
@@ -20,6 +19,11 @@ public class AssignmentAdapter
     Context context;
 
     OnAssignmentListener listener;
+    private java.util.Set<String> pendingIds = java.util.Collections.emptySet();
+
+    public void setPendingIds(java.util.Set<String> ids) {
+        pendingIds = ids;
+    }
 
     String[] statuses = {
             "In Progress",
@@ -215,6 +219,7 @@ public class AssignmentAdapter
         }
 
         spinnerStatus.setSelection(selectedPosition);
+        spinnerStatus.setEnabled(!pendingIds.contains(assignment.id));
 
         // Detect status changes
 
@@ -239,14 +244,8 @@ public class AssignmentAdapter
                             return;
                         }
 
-                        assignment.status = newStatus;
-
-                        // Update indicator and deadline text
-
-                        updateStatusColour(
-                                assignment,
-                                viewIndicator,
-                                tvRemainingTime);
+                        if (pendingIds.contains(assignment.id)) return;
+                        spinnerStatus.setEnabled(false);
 
                         if (listener != null) {
 

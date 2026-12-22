@@ -29,10 +29,24 @@ public class NotificationActivity extends AppCompatActivity {
     LinearLayout layoutEmptyNotifications;
     ArrayList<NotificationClass> notificationList;
     NotificationAdapter notificationAdapter;
+    private SharedPreferences notificationsPreferences;
+    private String ownerUid;
+    private final SharedPreferences.OnSharedPreferenceChangeListener notificationsListener =
+            (prefs, key) -> {
+                if (!AssignmentStore.isCurrent(ownerUid) || isFinishing() || isDestroyed()) return;
+                if (NotificationStore.KEY.equals(key)) loadNotifications();
+                if (NotificationStore.SYNC_STATUS.equals(key)) {
+                    updateSyncLabel();
+                    if (NotificationStore.ERROR.equals(NotificationStore.syncStatus(this)))
+                        Toast.makeText(this, "Notification sync failed. Reopen after checking Internet.",
+                                Toast.LENGTH_LONG).show();
+                }
+            };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_notification);
 
@@ -57,23 +71,31 @@ public class NotificationActivity extends AppCompatActivity {
 
         // Mark the notification as read, then open the correct module.
         lvNotifications.setOnItemClickListener((parent, view, position, id) -> {
-            if (position < 0 || position >= notificationList.size()) return;
+            if (!AssignmentStore.isCurrent(ownerUid) || position < 0 || position >= notificationList.size()) return;
             NotificationClass notification = notificationList.get(position);
-            NotificationStore.markAsRead(this, notification.id);
-            notification.read = true;
-            notificationAdapter.notifyDataSetChanged();
+            if (!NotificationStore.markAsRead(this, notification.id)) {
+                Toast.makeText(this, "Unable to save read status", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            loadNotifications();
             openNotificationDestination(notification.title,
                     notification.assignmentId, notification.overdue);
         });
 
         btnMarkAllRead.setOnClickListener(v -> {
+            if (!AssignmentStore.isCurrent(ownerUid)) return;
             if (NotificationStore.getUnreadCount(this) == 0) {
                 Toast.makeText(this, "No unread notifications", Toast.LENGTH_SHORT).show();
                 return;
             }
-            NotificationStore.markAllAsRead(this);
+            if (!NotificationStore.markAllAsRead(this)) {
+                Toast.makeText(this, "Unable to save read status", Toast.LENGTH_SHORT).show();
+                return;
+            }
             loadNotifications();
-            Toast.makeText(this, "All notifications marked as read", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, NotificationStore.hasPending(this)
+                    ? "Marked as read. Sync pending."
+                    : "All notifications marked as read", Toast.LENGTH_SHORT).show();
         });
 
         btnBack.setOnClickListener(v -> finish());
@@ -88,11 +110,41 @@ public class NotificationActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!AssignmentStore.isCurrent(ownerUid)) {
+            Intent login = new Intent(this, MainActivity.class);
+            login.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(login);
+            finish();
+            return;
+        }
+        AssignmentStore.start(this);
+        NotificationStore.start(this);
+        notificationsPreferences = NotificationStore.preferences(this);
+        notificationsPreferences.registerOnSharedPreferenceChangeListener(notificationsListener);
         loadNotifications();
+        updateSyncLabel();
         handleSystemNotification();
     }
 
+    @Override
+    protected void onPause() {
+        if (notificationsPreferences != null)
+            notificationsPreferences.unregisterOnSharedPreferenceChangeListener(notificationsListener);
+        super.onPause();
+    }
+
+    private void updateSyncLabel() {
+        if (btnMarkAllRead == null || !AssignmentStore.isCurrent(ownerUid)) return;
+        String status = NotificationStore.syncStatus(this);
+        // Reuse the existing action label without altering layout/resources.
+        // Keep the action available during offline/pending synchronization.
+        if (NotificationStore.ERROR.equals(status)) btnMarkAllRead.setContentDescription("Mark all read. Sync error; reopen after checking Internet.");
+        else if (NotificationStore.hasPending(this)) btnMarkAllRead.setContentDescription("Mark all read. Changes waiting to sync.");
+        else btnMarkAllRead.setContentDescription("Mark all read");
+    }
+
     private void loadNotifications() {
+        if (!AssignmentStore.isCurrent(ownerUid)) return;
         ArrayList<NotificationClass> savedNotifications = NotificationStore.getNotifications(this);
         notificationList.clear();
         notificationList.addAll(savedNotifications);
@@ -104,20 +156,22 @@ public class NotificationActivity extends AppCompatActivity {
         if (receivedIntent == null || !receivedIntent.getBooleanExtra(
                 "fromSystemNotification", false)) return;
 
+        String ownerUid = receivedIntent.getStringExtra("ownerUid");
         String historyId = receivedIntent.getStringExtra("notificationHistoryId");
+        boolean ownedHistory = false;
         String assignmentId = receivedIntent.getStringExtra("assignmentId");
         boolean overdue = receivedIntent.getBooleanExtra("overdue", false);
         String title = receivedIntent.getStringExtra("notificationTitle");
 
-        // Recover the notification type from saved history when available.
+        // The full cache also contains earlier overdue summaries, which
+        // are hidden in the list but can still be opened using their OS alert.
         if (historyId != null && !historyId.isEmpty()) {
-            for (NotificationClass notification : notificationList) {
-                if (historyId.equals(notification.id)) {
-                    title = notification.title;
-                    assignmentId = notification.assignmentId;
-                    overdue = notification.overdue;
-                    break;
-                }
+            NotificationClass notification = NotificationStore.findNotification(this, historyId);
+            if (notification != null) {
+                ownedHistory = true;
+                title = notification.title;
+                assignmentId = notification.assignmentId;
+                overdue = notification.overdue;
             }
         }
 
@@ -127,6 +181,15 @@ public class NotificationActivity extends AppCompatActivity {
         receivedIntent.removeExtra("assignmentId");
         receivedIntent.removeExtra("overdue");
         receivedIntent.removeExtra("notificationTitle");
+        receivedIntent.removeExtra("ownerUid");
+
+        // Older academic reminder intents may not include ownerUid, but they
+        // must still have a history record belonging to the current student.
+        if (!AssignmentStore.isCurrent(this.ownerUid) || !ownedHistory
+                || (ownerUid != null && !AssignmentStore.isCurrent(ownerUid))) {
+            Toast.makeText(this, "Notification is no longer available", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         if (historyId != null && !historyId.isEmpty()) {
             NotificationStore.markAsRead(this, historyId);
@@ -158,7 +221,7 @@ public class NotificationActivity extends AppCompatActivity {
     }
 
     private boolean assignmentExists(String assignmentId) {
-        SharedPreferences preferences = getSharedPreferences("AssignmentData", MODE_PRIVATE);
+        SharedPreferences preferences = AssignmentStore.preferences(this);
         try {
             JSONArray assignmentList = new JSONArray(preferences.getString("assignments", "[]"));
             for (int i = 0; i < assignmentList.length(); i++) {

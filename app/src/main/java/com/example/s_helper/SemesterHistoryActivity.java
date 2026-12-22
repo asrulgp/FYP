@@ -34,9 +34,22 @@ public class SemesterHistoryActivity extends AppCompatActivity {
     private static final int GREY = Color.parseColor("#65758B");
     private LinearLayout layoutHistory;
 
+    private String ownerUid;
+    private SharedPreferences cloudPreferences, targetPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener cloudListener = (p, key) -> {
+        if ((AcademicDataStore.SYNC_VERSION.equals(key) || AcademicDataStore.SYNC_STATUS.equals(key))
+                && AssignmentStore.isCurrent(ownerUid) && !isFinishing() && !isDestroyed()) showHistory();
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) { finish(); return; }
+        AcademicDataStore.start(this, AcademicDataStore.Kind.FINAL);
+        cloudPreferences = AcademicDataStore.preferences(this, AcademicDataStore.Kind.FINAL);
+        TargetStore.start(this);
+        targetPreferences = TargetStore.preferences(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_semester_history);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -51,15 +64,24 @@ public class SemesterHistoryActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (cloudPreferences == null || !AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+        AcademicDataStore.start(this, AcademicDataStore.Kind.FINAL);
+        cloudPreferences.registerOnSharedPreferenceChangeListener(cloudListener);
+        TargetStore.start(this);
+        targetPreferences.registerOnSharedPreferenceChangeListener(cloudListener);
         showHistory();
+    }
+
+    @Override protected void onPause() {
+        if (cloudPreferences != null) cloudPreferences.unregisterOnSharedPreferenceChangeListener(cloudListener);
+        if (targetPreferences != null) targetPreferences.unregisterOnSharedPreferenceChangeListener(cloudListener);
+        super.onPause();
     }
 
     // Read exactly the same confirmed results that FinalResultActivity saves.
     // Never read coursework marks or projected GPA as official results.
     public static ArrayList<JSONObject> loadResults(Context context) throws JSONException {
-        String raw = context.getSharedPreferences(FinalResultActivity.RESULT_PREFS, Context.MODE_PRIVATE)
-                .getString(FinalResultActivity.RESULTS_KEY, "{}");
-        JSONObject records = new JSONObject(raw);
+        JSONObject records = AcademicDataStore.records(context, AcademicDataStore.Kind.FINAL);
         ArrayList<JSONObject> results = new ArrayList<>();
         java.util.Iterator<String> keys = records.keys();
         while (keys.hasNext()) {
@@ -87,6 +109,16 @@ public class SemesterHistoryActivity extends AppCompatActivity {
         }
         if (results.isEmpty()) {
             LinearLayout empty = card();
+            if (AcademicDataStore.ERROR.equals(AcademicDataStore.syncStatus(this, AcademicDataStore.Kind.FINAL))) {
+                empty.addView(text("Unable to sync results. Reopen after checking your connection.", 14, GREY, false));
+                layoutHistory.addView(empty);
+                return;
+            }
+            if (!AcademicDataStore.hasSnapshot(this, AcademicDataStore.Kind.FINAL)) {
+                empty.addView(text("Loading results from Firebase...", 14, GREY, false));
+                layoutHistory.addView(empty);
+                return;
+            }
             empty.addView(text("No semester results yet", 17, DARK, true));
             empty.addView(text("Upload and confirm a SPMP PDF to view your history.", 13, GREY, false));
             Button upload = new Button(this);
@@ -166,16 +198,7 @@ public class SemesterHistoryActivity extends AppCompatActivity {
     // Compare the official semester GPA with an explicitly saved GPA goal.
     // The planner's unsaved default (3.50) is not treated as a personal goal.
     private void addTargetComparison(LinearLayout parent, int semester, double actualGPA) {
-        SharedPreferences goals = getSharedPreferences("GPAGoalData", MODE_PRIVATE);
-        String key = "semester_" + semester;
-        if (!goals.contains(key)) return;
-
-        int targetHundredths;
-        try {
-            targetHundredths = goals.getInt(key, -1);
-        } catch (ClassCastException e) {
-            return;
-        }
+        int targetHundredths = TargetStore.gpaGoal(this, semester, -1);
         if (targetHundredths < 0 || targetHundredths > 400
                 || Double.isNaN(actualGPA) || Double.isInfinite(actualGPA)
                 || actualGPA < 0 || actualGPA > 4) return;

@@ -46,8 +46,14 @@ public class FinalResultActivity extends AppCompatActivity {
     private boolean readingPDF = false;
     private ResultData pendingResult;
     // One confirmed record per semester. Separate from coursework and target data.
-    public static final String RESULT_PREFS = "FinalResultData";
-    public static final String RESULTS_KEY = "semester_results";
+    private static final AcademicDataStore.Kind KIND = AcademicDataStore.Kind.FINAL;
+    private String ownerUid, baseRevision;
+    private SharedPreferences resultPreferences;
+    private boolean saving;
+    private final SharedPreferences.OnSharedPreferenceChangeListener cloudListener = (p, key) -> {
+        if (AcademicDataStore.SYNC_VERSION.equals(key) || AcademicDataStore.SYNC_STATUS.equals(key))
+            refreshCloudCards();
+    };
     private TextView tvStatus, tvSemester, tvSession, tvGPA, tvCGPA;
     private TextView tvCredits, tvAccumulated, tvAcademicStatus, tvAKJ, tvSubjectCount;
     private LinearLayout layoutPreview, layoutSubjects;
@@ -57,6 +63,10 @@ public class FinalResultActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) { finish(); return; }
+        AcademicDataStore.start(this, KIND);
+        resultPreferences = AcademicDataStore.preferences(this, KIND);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_final_result);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -68,8 +78,9 @@ public class FinalResultActivity extends AppCompatActivity {
         PDFBoxResourceLoader.init(getApplicationContext());
         layoutSemesterCards = findViewById(R.id.layoutSemesterCards);
         resultScroll = findViewById(R.id.finalResultScroll);
-        if (savedInstanceState != null) {
+        if (savedInstanceState != null && ownerUid.equals(savedInstanceState.getString("resultOwner"))) {
             selectedSemester = savedInstanceState.getInt("selectedSemester", 0);
+            baseRevision = savedInstanceState.getString("resultBaseRevision");
         }
         btnConfirm = findViewById(R.id.btnConfirmFinalResult);
         btnConfirm.setOnClickListener(v -> confirmResult());
@@ -87,7 +98,8 @@ public class FinalResultActivity extends AppCompatActivity {
         layoutSubjects = findViewById(R.id.layoutFinalSubjects);
 
         pdfPicker = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
-            if (uri != null && selectedSemester >= 1 && selectedSemester <= 5) {
+            if (uri != null && !saving && AssignmentStore.isCurrent(ownerUid)
+                    && selectedSemester >= 1 && selectedSemester <= 5) {
                 readPDF(uri, selectedSemester);
             }
         });
@@ -99,12 +111,34 @@ public class FinalResultActivity extends AppCompatActivity {
         renderSemesterCards();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (resultPreferences == null || !AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+        AcademicDataStore.start(this, KIND);
+        resultPreferences.registerOnSharedPreferenceChangeListener(cloudListener);
+        refreshCloudCards();
+    }
+
+    @Override protected void onPause() {
+        if (resultPreferences != null) resultPreferences.unregisterOnSharedPreferenceChangeListener(cloudListener);
+        super.onPause();
+    }
+
+    private void refreshCloudCards() {
+        if (!AssignmentStore.isCurrent(ownerUid) || isFinishing() || isDestroyed() || saving || readingPDF
+                || pendingResult != null || layoutSemesterCards == null) return;
+        renderSemesterCards();
+    }
+
     @Override protected void onSaveInstanceState(Bundle outState) {
+        outState.putString("resultOwner", ownerUid);
+        outState.putString("resultBaseRevision", baseRevision);
         outState.putInt("selectedSemester", selectedSemester);
         super.onSaveInstanceState(outState);
     }
 
     private void handleBack() {
+        if (saving) return;
         if (layoutPreview.getVisibility() == View.VISIBLE) {
             showSemesterList("Select a semester to upload its SPMP PDF.");
         } else {
@@ -137,8 +171,7 @@ public class FinalResultActivity extends AppCompatActivity {
         layoutSemesterCards.removeAllViews();
         JSONObject records;
         try {
-            records = new JSONObject(getSharedPreferences(RESULT_PREFS, MODE_PRIVATE)
-                    .getString(RESULTS_KEY, "{}"));
+            records = AcademicDataStore.records(this, KIND);
         } catch (JSONException e) {
             tvStatus.setText("Unable to read saved results.");
             return;
@@ -169,7 +202,11 @@ public class FinalResultActivity extends AppCompatActivity {
             detailsParams.rightMargin = dp(6);
             card.addView(details, detailsParams);
             details.addView(text("Semester " + slot, 15, "#172B45", true));
-            TextView status = text(hasResult ? "Result saved" : "Not uploaded", 12,
+            String sync = AcademicDataStore.syncStatus(this, KIND);
+            String state = hasResult ? "Result saved" : "Not uploaded";
+            if (!hasResult && AcademicDataStore.ERROR.equals(sync)) state = "Sync unavailable";
+            else if (!hasResult && !AcademicDataStore.hasSnapshot(this, KIND)) state = "Checking Firebase...";
+            TextView status = text(state, 12,
                     hasResult ? "#176B43" : "#65758B", false);
             details.addView(status);
             if (hasResult) {
@@ -192,8 +229,9 @@ public class FinalResultActivity extends AppCompatActivity {
             action.setContentDescription((hasResult ? "Replace" : "Upload") + " Semester " + slot + " PDF");
             card.addView(action, new LinearLayout.LayoutParams(-2, -2));
             action.setOnClickListener(v -> {
-                if (readingPDF) return;
+                if (readingPDF || saving || !AssignmentStore.isCurrent(ownerUid)) return;
                 selectedSemester = slot;
+                baseRevision = AcademicDataStore.revision(this, KIND, slot);
                 pdfPicker.launch("application/pdf");
             });
         }
@@ -224,7 +262,7 @@ public class FinalResultActivity extends AppCompatActivity {
                             + ". Please use the matching semester card.");
                 }
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
+                    if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) return;
                     readingPDF = false;
                     showResult(result);
                 });
@@ -232,7 +270,7 @@ public class FinalResultActivity extends AppCompatActivity {
                 final String message = e instanceof IllegalArgumentException
                         ? e.getMessage() : "Unable to read this PDF. Please choose the original SPMP result slip.";
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
+                    if (isFinishing() || isDestroyed() || !AssignmentStore.isCurrent(ownerUid)) return;
                     readingPDF = false;
                     showSemesterList(message);
                 });
@@ -269,11 +307,10 @@ public class FinalResultActivity extends AppCompatActivity {
     // Confirm and save the extracted official values, without recalculating GPA.
     private void confirmResult() {
         final ResultData r = pendingResult;
-        if (r == null || r.semester != selectedSemester || r.subjects.isEmpty() || Math.abs(r.subjectCredits() - r.credits) > 0.01) return;
-        SharedPreferences prefs = getSharedPreferences(RESULT_PREFS, MODE_PRIVATE);
+        if (saving || !AssignmentStore.isCurrent(ownerUid) || r == null || r.semester != selectedSemester
+                || r.subjects.isEmpty() || Math.abs(r.subjectCredits() - r.credits) > 0.01) return;
         try {
-            JSONObject records = new JSONObject(prefs.getString(RESULTS_KEY, "{}"));
-            JSONObject existing = records.optJSONObject(String.valueOf(r.semester));
+            JSONObject existing = AcademicDataStore.record(this, KIND, r.semester);
             if (existing != null) {
                 new AlertDialog.Builder(this)
                         .setTitle("Replace Semester " + r.semester + " Result?")
@@ -291,9 +328,8 @@ public class FinalResultActivity extends AppCompatActivity {
     }
 
     private void saveResult(ResultData r) {
-        SharedPreferences prefs = getSharedPreferences(RESULT_PREFS, MODE_PRIVATE);
+        if (saving || !AssignmentStore.isCurrent(ownerUid)) return;
         try {
-            JSONObject records = new JSONObject(prefs.getString(RESULTS_KEY, "{}"));
             JSONObject result = new JSONObject();
             result.put("semester", r.semester);
             result.put("session", r.session);
@@ -319,13 +355,27 @@ public class FinalResultActivity extends AppCompatActivity {
                 subjects.put(subject);
             }
             result.put("subjects", subjects);
-            records.put(String.valueOf(r.semester), result);
-            if (!prefs.edit().putString(RESULTS_KEY, records.toString()).commit()) {
-                Toast.makeText(this, "Unable to save result. Please try again.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            showSemesterList("Semester " + r.semester + " result saved.");
-            Toast.makeText(this, "Semester " + r.semester + " result saved", Toast.LENGTH_SHORT).show();
+            saving = true;
+            btnConfirm.setEnabled(false);
+            btnConfirm.setText("Syncing...");
+            tvStatus.setText("Saving to Firebase...");
+            AcademicDataStore.save(this, KIND, ownerUid, r.semester, result, baseRevision)
+                    .addOnCompleteListener(task -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        saving = false;
+                        if (!AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+                        btnConfirm.setEnabled(true);
+                        btnConfirm.setText("Confirm Result");
+                        if (!task.isSuccessful()) {
+                            android.util.Log.e("FinalResult", "Save failed", task.getException());
+                            if (AcademicDataStore.isConflict(task.getException())) {
+                                tvStatus.setText("Result changed on another device. Return to the semester list and upload again.");
+                            } else tvStatus.setText("Not saved. Check your connection and try again.");
+                            return;
+                        }
+                        showSemesterList("Semester " + r.semester + " result saved and synced.");
+                        Toast.makeText(this, "Semester " + r.semester + " result saved and synced", Toast.LENGTH_SHORT).show();
+                    });
         } catch (JSONException e) {
             Toast.makeText(this, "Unable to save result. Existing data has not been changed.", Toast.LENGTH_LONG).show();
         }

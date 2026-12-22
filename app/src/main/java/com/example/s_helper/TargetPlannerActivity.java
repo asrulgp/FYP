@@ -42,6 +42,10 @@ public class TargetPlannerActivity extends AppCompatActivity {
     private int selectedSubjectSemester = 0;
     private boolean targetAchievable;
     private double savedRequiredMarks;
+    private String ownerUid, editingName, editingRevision;
+    private int editingSemester;
+    private Button saveButton;
+    private boolean saving;
 
     private final String[] targetGrades = {
             "A+ (4.00)", "A (4.00)", "A- (3.67)", "B+ (3.33)",
@@ -58,6 +62,11 @@ public class TargetPlannerActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ownerUid = AssignmentStore.uid();
+        if (ownerUid == null) { finish(); return; }
+        TargetStore.start(this);
+        AcademicDataStore.start(this, AcademicDataStore.Kind.COURSEWORK);
+        TimetableStore.start(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_target_planner);
 
@@ -75,6 +84,7 @@ public class TargetPlannerActivity extends AppCompatActivity {
         spinnerTargetGrade = findViewById(R.id.spinnerTargetGrade);
         Button calculate = findViewById(R.id.btnCalculateTarget);
         Button save = findViewById(R.id.btnSaveTarget);
+        saveButton = save;
         layoutTargetResult = findViewById(R.id.layoutTargetResult);
         tvRequiredLabel = findViewById(R.id.tvRequiredLabel);
         tvRequiredMarks = findViewById(R.id.tvRequiredMarks);
@@ -82,6 +92,16 @@ public class TargetPlannerActivity extends AppCompatActivity {
 
         targetSemester = getIntent().getIntExtra("targetSemester", 0);
         if (targetSemester < 1 || targetSemester > 6) targetSemester = 0;
+        editingName = getIntent().getStringExtra("editSubjectName");
+        editingSemester = targetSemester;
+        editingRevision = TargetStore.revision(this, editingSemester);
+        if (savedInstanceState != null && editingName != null)
+            editingRevision = savedInstanceState.getString("editingRevision");
+        if (editingName != null && !TargetStore.hasSnapshot(this)) {
+            Toast.makeText(this, "Wait for saved targets to sync and reopen the editor.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
 
         ArrayAdapter<String> gradeAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, targetGrades);
@@ -128,6 +148,11 @@ public class TargetPlannerActivity extends AppCompatActivity {
         });
         calculate.setOnClickListener(v -> calculateTarget());
         save.setOnClickListener(v -> {
+            if (saving || !AssignmentStore.isCurrent(ownerUid)) return;
+            if (!TargetStore.ready(this)) {
+                Toast.makeText(this, "Wait for Firebase to sync before saving.", Toast.LENGTH_LONG).show();
+                return;
+            }
             if (!calculateTarget()) return;
             if (targetSemester > 0) {
                 prepareSave(targetSemester);
@@ -137,10 +162,17 @@ public class TargetPlannerActivity extends AppCompatActivity {
         });
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (!AssignmentStore.isCurrent(ownerUid)) { finish(); return; }
+        TargetStore.start(this);
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("plannerSemester", targetSemester);
+        outState.putString("editingRevision", editingRevision);
         outState.putString("plannerSubject", selectedSubjectName);
         outState.putString("plannerCode", selectedCourseCode);
         outState.putInt("plannerSubjectSemester", selectedSubjectSemester);
@@ -181,7 +213,7 @@ public class TargetPlannerActivity extends AppCompatActivity {
     // Timetable is the primary source. No SPMP upload is needed.
     private LinkedHashMap<String, String> getTimetableSubjects(int semester) {
         LinkedHashMap<String, String> result = new LinkedHashMap<>();
-        SharedPreferences prefs = getSharedPreferences("TimetableData", MODE_PRIVATE);
+        SharedPreferences prefs = TimetableStore.preferences(this);
         String timetable = prefs.getString("timetable_semester_" + semester, "");
         if ((timetable == null || timetable.trim().isEmpty())
                 && ("Semester " + semester).equals(prefs.getString("selectedSemester", ""))) {
@@ -205,14 +237,8 @@ public class TargetPlannerActivity extends AppCompatActivity {
 
     // Optional SPMP data: use only records for the same semester.
     private JSONArray getConfirmedSubjects(int semester) {
-        SharedPreferences prefs = getSharedPreferences("SHelperAcademic", MODE_PRIVATE);
-        String data = prefs.getString("confirmed_subjects_semester_" + semester, null);
-        if (data == null) data = prefs.getString("confirmed_subjects_semester_semester_" + semester, null);
-        if (data == null && ("Semester " + semester).equals(prefs.getString("confirmed_subjects_semester", ""))) {
-            data = prefs.getString("confirmed_subjects", null);
-        }
         try {
-            return new JSONArray(data == null ? "[]" : data);
+            return AcademicDataStore.subjects(this, AcademicDataStore.Kind.COURSEWORK, semester);
         } catch (JSONException e) {
             return new JSONArray();
         }
@@ -416,12 +442,18 @@ public class TargetPlannerActivity extends AppCompatActivity {
     }
 
     private void prepareSave(int semester) {
-        if (!calculateTarget()) return;
+        if (saving || !AssignmentStore.isCurrent(ownerUid) || !calculateTarget()) return;
+        if (!TargetStore.ready(this)) {
+            Toast.makeText(this, "Wait for Firebase to sync before saving.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String expectedRevision = editingName != null && semester == editingSemester
+                ? editingRevision : TargetStore.revision(this, semester);
         String name = etTargetSubject.getText().toString().trim();
         String code = getCourseCode(semester, name);
         int credits = findCredits(semester, code, name);
         if (credits > 0) {
-            saveTarget(semester, code, credits);
+            saveTarget(semester, code, credits, expectedRevision, null);
             return;
         }
         // Only needed for projected GPA, not the exam target calculation.
@@ -446,13 +478,12 @@ public class TargetPlannerActivity extends AppCompatActivity {
                 input.setError("Enter valid whole credit hours (1-99)");
                 return;
             }
-            if (saveTarget(semester, code, entered)) dialog.dismiss();
+            saveTarget(semester, code, entered, expectedRevision, dialog);
         });
     }
 
-    private boolean saveTarget(int semester, String code, int credits) {
-        if (credits < 1 || credits > 99) return false;
-        if (!calculateTarget()) return false;
+    private void saveTarget(int semester, String code, int credits, String expectedRevision, AlertDialog creditDialog) {
+        if (saving || !AssignmentStore.isCurrent(ownerUid) || credits < 1 || credits > 99 || !calculateTarget()) return;
         try {
             String name = etTargetSubject.getText().toString().trim();
             double pb = Double.parseDouble(etPBMarks.getText().toString().trim());
@@ -471,15 +502,38 @@ public class TargetPlannerActivity extends AppCompatActivity {
             target.put("creditPoints", credits * gradePoints[grade]);
             target.put("requiredExamMarks", savedRequiredMarks);
             target.put("timestamp", System.currentTimeMillis());
-            if (TargetStore.saveTarget(this, target)) {
-                Toast.makeText(this, "Target saved for Semester " + semester, Toast.LENGTH_SHORT).show();
-                finish();
-                return true;
+            saving = true;
+            saveButton.setEnabled(false);
+            saveButton.setText("Saving...");
+            if (creditDialog != null) {
+                creditDialog.setCancelable(false);
+                creditDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+                creditDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
             }
+            String original = semester == editingSemester ? editingName : null;
+            TargetStore.saveTarget(this, ownerUid, target, expectedRevision, original)
+                    .addOnCompleteListener(task -> {
+                        saving = false;
+                        if (!AssignmentStore.isCurrent(ownerUid) || isFinishing() || isDestroyed()) return;
+                        saveButton.setEnabled(true);
+                        saveButton.setText("Save Target");
+                        if (creditDialog != null && creditDialog.isShowing()) {
+                            creditDialog.setCancelable(true);
+                            creditDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                            creditDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+                        }
+                        if (task.isSuccessful()) {
+                            if (creditDialog != null) creditDialog.dismiss();
+                            Toast.makeText(this, "Target saved and synced for Semester " + semester,
+                                    Toast.LENGTH_SHORT).show();
+                            finish();
+                        } else {
+                            Toast.makeText(this, TargetStore.errorMessage(task.getException()), Toast.LENGTH_LONG).show();
+                        }
+                    });
         } catch (JSONException | NumberFormatException e) {
             android.util.Log.e("TargetPlannerActivity", "Unable to save target", e);
+            Toast.makeText(this, "Unable to prepare target", Toast.LENGTH_SHORT).show();
         }
-        Toast.makeText(this, "Unable to save target", Toast.LENGTH_SHORT).show();
-        return false;
     }
 }
