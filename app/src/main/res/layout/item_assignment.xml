@@ -1,6 +1,7 @@
 
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -49,9 +50,9 @@
                 android:layout_height="40dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@android:drawable/ic_menu_edit"
-                android:tint="#0866DC"
                 android:contentDescription="Edit Assignment"
-                android:padding="8dp" />
+                android:padding="8dp"
+                app:tint="#0866DC" />
 
         </LinearLayout>
 

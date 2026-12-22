@@ -1,5 +1,6 @@
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -28,8 +29,8 @@
         android:padding="9dp"
         android:background="#E0EDFF"
         android:src="@android:drawable/ic_dialog_info"
-        android:tint="#0866DC"
-        android:contentDescription="Notification icon" />
+        android:contentDescription="Notification icon"
+        app:tint="#0866DC" />
 
 
     <!-- Notification information -->
