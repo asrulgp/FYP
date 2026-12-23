@@ -56,6 +56,9 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
         // Open transaction history after successful authentication
         boolean openHistoryAfterUnlock = false;
+
+        // Store the selected transaction while awaiting authentication
+        FinanceTransaction pendingDetailsTransaction = null;
     }
 
     private FinanceVisit financeVisit;
@@ -75,6 +78,20 @@ public class FinancialManagementActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         WindowCompat.enableEdgeToEdge(getWindow());
         setContentView(R.layout.activity_financial_management);
+
+        // Protect financial information in Recent Apps
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+
+            // Prevent financial screen previews in Recent Apps
+            setRecentsScreenshotEnabled(false);
+
+            // Configure white privacy background
+            setTaskDescription(
+                    new android.app.ActivityManager.TaskDescription.Builder()
+                            .setBackgroundColor(android.graphics.Color.WHITE)
+                            .build()
+            );
+        }
 
         // Connect Finance dashboard components
         View dashboard =
@@ -511,12 +528,17 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     public void onAuthenticationSucceeded(
                             BiometricPrompt.AuthenticationResult result) {
 
-                        // Retrieve requested action
+                        // Retrieve requested navigation action
                         boolean shouldOpenHistory =
                                 financeVisit.openHistoryAfterUnlock;
 
-                        // Reset pending action
+                        // Retrieve selected transaction
+                        FinanceTransaction selectedTransaction =
+                                financeVisit.pendingDetailsTransaction;
+
+                        // Clear pending actions
                         financeVisit.openHistoryAfterUnlock = false;
+                        financeVisit.pendingDetailsTransaction = null;
 
                         // Ignore authentication after Finance has stopped
                         if (!getLifecycle().getCurrentState().isAtLeast(
@@ -531,8 +553,15 @@ public class FinancialManagementActivity extends AppCompatActivity {
                         isBalanceVisible = true;
                         updateBalanceVisibility();
 
-                        // Open transaction history when requested
-                        if (shouldOpenHistory) {
+                        // Open selected transaction details
+                        if (selectedTransaction != null) {
+
+                            showFinanceTransactionDetails(
+                                    selectedTransaction);
+
+                        } else if (shouldOpenHistory) {
+
+                            // Open complete transaction history
                             openTransactionHistory.run();
                         }
                     }
@@ -542,8 +571,9 @@ public class FinancialManagementActivity extends AppCompatActivity {
                             int errorCode,
                             CharSequence errString) {
 
-                        // Cancel pending navigation
+                        // Cancel all pending navigation actions
                         financeVisit.openHistoryAfterUnlock = false;
+                        financeVisit.pendingDetailsTransaction = null;
 
                         // Keep financial amounts hidden
                         isBalanceVisible = false;
@@ -575,34 +605,8 @@ public class FinancialManagementActivity extends AppCompatActivity {
                         .build();
 
         // Handle balance visibility button
-        // Share authentication between visibility and View All
-        View.OnClickListener financeAccessListener = v -> {
-
-            // Identify requested action
-            boolean wantsHistory =
-                    v.getId() == R.id.btnFinanceViewAll;
-
-            // Reuse authentication during the current Finance visit
-            if (financeVisit.verified) {
-
-                if (wantsHistory) {
-
-                    // Reveal all financial amounts
-                    isBalanceVisible = true;
-                    updateBalanceVisibility();
-
-                    // Open transaction history directly
-                    openTransactionHistory.run();
-
-                } else {
-
-                    // Toggle financial amount visibility
-                    isBalanceVisible = !isBalanceVisible;
-                    updateBalanceVisibility();
-                }
-
-                return;
-            }
+        // Shared authentication for all financial entry points
+        requestFinanceAuthentication = () -> {
 
             // Check available authentication methods
             BiometricManager biometricManager =
@@ -613,22 +617,61 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
             if (status == BiometricManager.BIOMETRIC_SUCCESS) {
 
-                // Remember whether to open transaction history
-                financeVisit.openHistoryAfterUnlock = wantsHistory;
-
-                // Request authentication
+                // Request financial authentication
                 financePrompt.authenticate(financePromptInfo);
 
             } else {
 
-                // Clear pending navigation
+                // Clear all pending actions
                 financeVisit.openHistoryAfterUnlock = false;
+                financeVisit.pendingDetailsTransaction = null;
 
                 Toast.makeText(
                         this,
                         "Authentication unavailable. Please check your screen lock settings.",
                         Toast.LENGTH_LONG
                 ).show();
+            }
+        };
+
+// Handle balance visibility and View All
+        View.OnClickListener financeAccessListener = v -> {
+
+            // Identify requested action
+            boolean wantsHistory =
+                    v.getId() == R.id.btnFinanceViewAll;
+
+            // Clear previous transaction selection
+            financeVisit.pendingDetailsTransaction = null;
+            financeVisit.openHistoryAfterUnlock = false;
+
+            // Request authentication if not yet verified
+            if (!financeVisit.verified) {
+
+                // Remember requested navigation
+                financeVisit.openHistoryAfterUnlock = wantsHistory;
+
+                // Use shared authentication request
+                requestFinanceAuthentication.run();
+
+                return;
+            }
+
+            // Reuse existing authentication
+            if (wantsHistory) {
+
+                // Reveal all financial amounts
+                isBalanceVisible = true;
+                updateBalanceVisibility();
+
+                // Open transaction history
+                openTransactionHistory.run();
+
+            } else {
+
+                // Toggle financial amount visibility
+                isBalanceVisible = !isBalanceVisible;
+                updateBalanceVisibility();
             }
         };
 
@@ -1870,12 +1913,315 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
             dateTime.setText(formattedDateTime);
 
+            // Enable transaction row interaction
+            row.setClickable(true);
+            row.setFocusable(true);
+
+            // Open selected transaction details
+            row.setOnClickListener(v ->
+                    showFinanceTransactionDetails(transaction));
+
             // Add transaction row to the container
             container.addView(row);
         }
     }
 
     // Refresh recent transactions on the dashboard
+
+    // Convert account identifiers into readable account names
+    private static String getFinanceAccountDisplayName(String key) {
+
+        // Handle missing account information
+        if (key == null || key.trim().isEmpty()) {
+            return "Unknown account";
+        }
+
+        // Retrieve bank account name
+        if (key.startsWith("BANK_")) {
+            return key.substring("BANK_".length());
+        }
+
+        // Retrieve e-wallet account name
+        if (key.startsWith("EWALLET_")) {
+            return key.substring("EWALLET_".length());
+        }
+
+        // Display cash account name
+        if (key.equals("CASH")) {
+            return "Cash";
+        }
+
+        // Return original account name
+        return key;
+    }
+
+    // Shared financial authentication request
+    private Runnable requestFinanceAuthentication;
+
+    // Display selected transaction details
+    private void showFinanceTransactionDetails(
+            FinanceTransaction transaction) {
+
+        // Prevent invalid transaction details
+        if (transaction == null) {
+            return;
+        }
+
+        // Request authentication when not yet verified
+        if (!financeVisit.verified) {
+
+            if (requestFinanceAuthentication == null) {
+                return;
+            }
+
+            // Remember the selected transaction
+            financeVisit.pendingDetailsTransaction = transaction;
+
+            // Prevent opening the history page simultaneously
+            financeVisit.openHistoryAfterUnlock = false;
+
+            // Request financial authentication
+            requestFinanceAuthentication.run();
+
+            return;
+        }
+
+        // Reveal financial amounts if previously hidden
+        if (!isBalanceVisible) {
+
+            isBalanceVisible = true;
+            updateBalanceVisibility();
+        }
+
+        // Create transaction details bottom sheet
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+
+        // Load transaction details layout
+        dialog.setContentView(
+                R.layout.bottom_sheet_finance_transaction_details);
+
+        // Protect transaction details when leaving Finance
+        androidx.lifecycle.LifecycleEventObserver detailsObserver =
+                (owner, event) -> {
+
+                    // Close transaction details when activity is paused
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE
+                            && dialog.isShowing()) {
+
+                        dialog.dismiss();
+                    }
+                };
+
+        // Remove observer when transaction details are dismissed
+        dialog.setOnDismissListener(ignored ->
+                getLifecycle().removeObserver(detailsObserver));
+
+        // Monitor activity lifecycle changes
+        getLifecycle().addObserver(detailsObserver);
+
+        // Connect transaction summary components
+        TextView detailsType = dialog.findViewById(
+                R.id.tvFinanceDetailsType);
+
+        TextView detailsAmount = dialog.findViewById(
+                R.id.tvFinanceDetailsAmount);
+
+        // Connect transaction information containers
+        View standardLayout = dialog.findViewById(
+                R.id.layoutFinanceDetailsStandard);
+
+        View transferLayout = dialog.findViewById(
+                R.id.layoutFinanceDetailsTransfer);
+
+        // Identify transaction type
+        boolean isExpense =
+                transaction.type == TransactionType.EXPENSE;
+
+        boolean isTransfer =
+                transaction.type == TransactionType.TRANSFER;
+
+        // Configure transaction title and amount prefix
+        String amountPrefix;
+
+        if (isTransfer) {
+
+            detailsType.setText("Transfer");
+            amountPrefix = "";
+
+        } else if (isExpense) {
+
+            detailsType.setText("Expense");
+            amountPrefix = "- ";
+
+        } else {
+
+            detailsType.setText("Income");
+            amountPrefix = "+ ";
+        }
+
+        // Display transaction amount
+        detailsAmount.setText(
+                isBalanceVisible
+                        ? amountPrefix + formatAmount(transaction.amountSen)
+                        : "RM ••••••");
+
+        // Display appropriate transaction information
+        standardLayout.setVisibility(
+                isTransfer ? View.GONE : View.VISIBLE);
+
+        transferLayout.setVisibility(
+                isTransfer ? View.VISIBLE : View.GONE);
+
+        // Display selected transaction information
+
+        // Display income and expense information
+        if (!isTransfer) {
+
+            // Connect transaction category
+            TextView detailsCategory = dialog.findViewById(
+                    R.id.tvFinanceDetailsCategory);
+
+            // Connect transaction account
+            TextView detailsAccount = dialog.findViewById(
+                    R.id.tvFinanceDetailsAccount);
+
+            // Display selected transaction category
+            detailsCategory.setText(transaction.category);
+
+            // Display readable account name
+            detailsAccount.setText(
+                    getFinanceAccountDisplayName(
+                            transaction.accountKey));
+        }
+
+        // Display transfer information
+
+        // Display transfer transaction details
+        if (isTransfer) {
+
+            // Connect source and destination accounts
+            TextView detailsFrom = dialog.findViewById(
+                    R.id.tvFinanceDetailsFrom);
+
+            TextView detailsTo = dialog.findViewById(
+                    R.id.tvFinanceDetailsTo);
+
+            // Connect transfer fee components
+            View detailsFeeLayout = dialog.findViewById(
+                    R.id.layoutFinanceDetailsFee);
+
+            TextView detailsFee = dialog.findViewById(
+                    R.id.tvFinanceDetailsFee);
+
+            // Connect total deduction
+            TextView detailsTotal = dialog.findViewById(
+                    R.id.tvFinanceDetailsTotal);
+
+            // Display source account name
+            detailsFrom.setText(
+                    getFinanceAccountDisplayName(
+                            transaction.accountKey));
+
+            // Display destination account name
+            detailsTo.setText(
+                    getFinanceAccountDisplayName(
+                            transaction.destinationAccountKey));
+
+            // Display transfer fee only when applicable
+            detailsFeeLayout.setVisibility(
+                    transaction.transferFeeSen > 0
+                            ? View.VISIBLE
+                            : View.GONE);
+
+            // Calculate total deduction including transfer fee
+            long totalDeductionSen = Math.addExact(
+                    transaction.amountSen,
+                    transaction.transferFeeSen);
+
+            // Respect financial amount visibility
+            if (isBalanceVisible) {
+
+                detailsFee.setText(
+                        formatAmount(transaction.transferFeeSen));
+
+                detailsTotal.setText(
+                        formatAmount(totalDeductionSen));
+
+            } else {
+
+                // Hide sensitive financial amounts
+                detailsFee.setText("RM ••••••");
+                detailsTotal.setText("RM ••••••");
+            }
+        }
+
+        // Display transaction date and time
+
+        // Connect transaction date and time
+        TextView detailsDate = dialog.findViewById(
+                R.id.tvFinanceDetailsDate);
+
+        TextView detailsTime = dialog.findViewById(
+                R.id.tvFinanceDetailsTime);
+
+// Retrieve original transaction timestamp
+        java.util.Date transactionDate =
+                new java.util.Date(transaction.timestampMillis);
+
+// Configure transaction date format
+        java.text.SimpleDateFormat dateFormat =
+                new java.text.SimpleDateFormat(
+                        "dd MMM yyyy",
+                        java.util.Locale.ENGLISH
+                );
+
+// Follow user's device time format
+        java.text.DateFormat timeFormat =
+                android.text.format.DateFormat.getTimeFormat(this);
+
+// Display original transaction date
+        detailsDate.setText(
+                dateFormat.format(transactionDate));
+
+// Display original transaction time
+        detailsTime.setText(
+                timeFormat.format(transactionDate));
+
+// Connect transaction notes
+        TextView detailsNotes = dialog.findViewById(
+                R.id.tvFinanceDetailsNotes);
+
+// Retrieve saved transaction notes
+        String notes = transaction.notes == null
+                ? "" : transaction.notes.trim();
+
+// Handle empty transaction notes
+        if (notes.isEmpty()) {
+
+            detailsNotes.setText(
+                    R.string.finance_details_no_notes);
+
+            detailsNotes.setTextColor(
+                    android.graphics.Color.parseColor("#64748B"));
+
+        } else {
+
+            // Display original transaction notes
+            detailsNotes.setText(notes);
+
+            detailsNotes.setTextColor(
+                    android.graphics.Color.parseColor("#172B45"));
+        }
+
+        // Expand bottom sheet
+        dialog.getBehavior().setState(
+                com.google.android.material.bottomsheet
+                        .BottomSheetBehavior.STATE_EXPANDED);
+
+        // Display bottom sheet
+        dialog.show();
+    }
+
     private void updateRecentTransactions() {
 
         // Retrieve transaction history page

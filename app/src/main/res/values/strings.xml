@@ -18,4 +18,18 @@
     <string name="finance_transfer_fee_category">Transfer Fees</string>
     <string name="finance_transfer_total">Total deduction</string>
     <string name="finance_transfer_confirm">Confirm transfer</string>
+
+    <!-- Finance Transaction Details -->
+    <string name="finance_details_title">Transaction details</string>
+    <string name="finance_details_type">Transaction type</string>
+    <string name="finance_details_amount">Amount</string>
+    <string name="finance_details_category">Category</string>
+    <string name="finance_details_account">Account</string>
+    <string name="finance_details_fee">Transfer fee</string>
+    <string name="finance_details_date">Date</string>
+    <string name="finance_details_time">Time</string>
+    <string name="finance_details_notes">Notes</string>
+    <string name="finance_details_no_notes">No notes</string>
+    <string name="finance_details_edit">Edit transaction</string>
+    <string name="finance_details_delete">Delete transaction</string>
 </resources>

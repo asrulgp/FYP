@@ -1,0 +1,436 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/finance_surface"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/financeTransactionDetailsContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Transaction details title -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/finance_details_title"
+            android:textColor="#172B45"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <!-- Transaction summary card -->
+        <LinearLayout
+            android:id="@+id/financeDetailsSummaryCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_finance_balance"
+            android:padding="20dp">
+
+            <!-- Transaction type -->
+            <TextView
+                android:id="@+id/tvFinanceDetailsType"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/finance_text_white"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                tools:text="Expense" />
+
+            <!-- Transaction amount -->
+            <TextView
+                android:id="@+id/tvFinanceDetailsAmount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/finance_text_white"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                android:saveEnabled="false"
+                tools:text="- RM 12.50" />
+
+        </LinearLayout>
+
+        <!-- Transaction information -->
+        <!-- Income and expense information -->
+        <LinearLayout
+            android:id="@+id/layoutFinanceDetailsStandard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_finance_card"
+            android:padding="16dp">
+
+            <!-- Category row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_details_category"
+                    android:textColor="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsCategory"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="Food &amp; Drinks" />
+
+            </LinearLayout>
+
+            <!-- Divider -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="14dp"
+                android:background="#E2E8F0" />
+
+            <!-- Account row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_details_account"
+                    android:textColor="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsAccount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="Maybank" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Transfer information -->
+        <!-- Transfer transaction information -->
+        <LinearLayout
+            android:id="@+id/layoutFinanceDetailsTransfer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_finance_card"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <!-- From account row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_transfer_from"
+                    android:textColor="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsFrom"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="Cash" />
+
+            </LinearLayout>
+
+            <!-- To account row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_transfer_to"
+                    android:textColor="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsTo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="Maybank" />
+
+            </LinearLayout>
+
+            <!-- Transfer fee row -->
+            <LinearLayout
+                android:id="@+id/layoutFinanceDetailsFee"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_details_fee"
+                    android:textColor="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsFee"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:saveEnabled="false"
+                    tools:text="RM 1.00" />
+
+            </LinearLayout>
+
+            <!-- Divider -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="16dp"
+                android:background="#E2E8F0" />
+
+            <!-- Total deduction row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_transfer_total"
+                    android:textColor="#172B45"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsTotal"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#164E91"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:saveEnabled="false"
+                    tools:text="RM 31.00" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Transaction date and time -->
+        <!-- Transaction date and time card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_finance_card"
+            android:padding="16dp">
+
+            <!-- Transaction date row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_details_date"
+                    android:textColor="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsDate"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="22 Dec 2026" />
+
+            </LinearLayout>
+
+            <!-- Divider -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="14dp"
+                android:background="#E2E8F0" />
+
+            <!-- Transaction time row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/finance_details_time"
+                    android:textColor="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceDetailsTime"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.5"
+                    android:gravity="end"
+                    android:textColor="#172B45"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="21:42" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Transaction notes -->
+        <!-- Transaction notes card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_finance_card"
+            android:padding="16dp">
+
+            <!-- Notes label -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/finance_details_notes"
+                android:textColor="#64748B"
+                android:textSize="14sp" />
+
+            <!-- Transaction notes content -->
+            <TextView
+                android:id="@+id/tvFinanceDetailsNotes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/finance_details_no_notes"
+                android:textColor="#172B45"
+                android:textSize="15sp"
+                android:lineSpacingExtra="3dp"
+                android:saveEnabled="false"
+                tools:text="Lunch with classmates at the campus cafeteria." />
+
+        </LinearLayout>
+
+        <!-- Transaction action buttons -->
+        <!-- Edit transaction button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFinanceEditTransaction"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="20dp"
+            android:text="@string/finance_details_edit"
+            android:textAllCaps="false"
+            android:textColor="@color/finance_text_white"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:enabled="false"
+            tools:enabled="true"
+            app:backgroundTint="#164E91"
+            app:cornerRadius="14dp"
+            app:elevation="0dp" />
+
+        <!-- Delete transaction button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFinanceDeleteTransaction"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/finance_details_delete"
+            android:textAllCaps="false"
+            android:textColor="#B42338"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:enabled="false"
+            tools:enabled="true"
+            app:backgroundTint="@color/finance_surface"
+            app:strokeColor="#B42338"
+            app:strokeWidth="1dp"
+            app:cornerRadius="14dp"
+            app:elevation="0dp" />
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>
