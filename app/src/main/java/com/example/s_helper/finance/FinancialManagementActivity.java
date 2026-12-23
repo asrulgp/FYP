@@ -1059,6 +1059,16 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
     // Shared transaction bottom sheet
     private void showTransactionBottomSheet(TransactionType type) {
+        showTransactionBottomSheet(type, null);
+    }
+
+    // Support adding and editing income or expense transactions
+    private void showTransactionBottomSheet(
+            TransactionType type,
+            FinanceTransaction editingTransaction) {
+
+        // Determine whether the form is in edit mode
+        final boolean isEditMode = editingTransaction != null;
 
         // Identify transaction type
         boolean isExpense = type == TransactionType.EXPENSE;
@@ -1958,9 +1968,32 @@ public class FinancialManagementActivity extends AppCompatActivity {
     // Shared financial authentication request
     private Runnable requestFinanceAuthentication;
 
+    // Open the appropriate transaction editing form
+    private void openEditTransaction(FinanceTransaction transaction) {
+
+        // Prevent invalid transaction references
+        if (transaction == null) {
+            return;
+        }
+
+        // Open the editing form based on the original transaction type
+        switch (transaction.type) {
+
+            case INCOME:
+            case EXPENSE:
+                showTransactionBottomSheet(
+                        transaction.type,
+                        transaction);
+                break;
+
+            case TRANSFER:
+                showTransferBottomSheet(transaction);
+                break;
+        }
+    }
+
     // Display selected transaction details
-    private void showFinanceTransactionDetails(
-            FinanceTransaction transaction) {
+    private void showFinanceTransactionDetails(FinanceTransaction transaction) {
 
         // Prevent invalid transaction details
         if (transaction == null) {
@@ -2288,6 +2321,15 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
         // Display the transfer bottom sheet
         private void showTransferBottomSheet() {
+            showTransferBottomSheet(null);
+        }
+
+    // Support adding and editing transfer transactions
+    private void showTransferBottomSheet(
+            FinanceTransaction editingTransaction) {
+
+        // Determine whether the form is in edit mode
+        final boolean isEditMode = editingTransaction != null;
 
             BottomSheetDialog dialog = new BottomSheetDialog(this);
 
