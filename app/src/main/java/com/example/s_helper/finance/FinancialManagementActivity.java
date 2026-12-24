@@ -1,5 +1,6 @@
 package com.example.s_helper.finance;
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.ImageButton;
 import android.widget.TextView;
@@ -63,15 +64,34 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
     private FinanceVisit financeVisit;
 
+    // Preserve financial data during the current app process
+    private static final class FinanceSessionRepository {
+
+        private static long totalBalanceSen = 0L;
+        private static long incomeSen = 0L;
+        private static long expensesSen = 0L;
+
+        private static final java.util.Map<String, Long> existingAccounts =
+                new java.util.LinkedHashMap<>();
+
+        private static final java.util.List<FinanceTransaction> transactionHistory =
+                new java.util.ArrayList<>();
+    }
+
     // Financial amounts stored in sen
-    private long totalBalanceSen = 0L;
-    private long incomeSen = 0L;
-    private long expensesSen = 0L;
+    private long totalBalanceSen =
+            FinanceSessionRepository.totalBalanceSen;
+
+    private long incomeSen =
+            FinanceSessionRepository.incomeSen;
+
+    private long expensesSen =
+            FinanceSessionRepository.expensesSen;
 
     // Track accounts to prevent duplicate entries
     // Store account identifiers and balances in sen
     private final java.util.Map<String, Long> existingAccounts =
-            new java.util.LinkedHashMap<>();
+            FinanceSessionRepository.existingAccounts;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -487,6 +507,9 @@ public class FinancialManagementActivity extends AppCompatActivity {
                 // Update total assets
                 totalBalanceSen = newTotalSen;
 
+                // Preserve updated financial totals
+                saveFinanceSession();
+
                 // Refresh dashboard while respecting visibility settings
                 updateBalanceVisibility();
 
@@ -585,6 +608,9 @@ public class FinancialManagementActivity extends AppCompatActivity {
         // Hide financial amounts by default
         isBalanceVisible = false;
         updateBalanceVisibility();
+
+        // Restore existing account bar
+        updateFinanceAccountBar();
 
         // Handle balance visibility button
         // Configure supported authentication methods
@@ -873,6 +899,14 @@ public class FinancialManagementActivity extends AppCompatActivity {
         selectionDialog.show();
     }
 
+    // Synchronize financial totals with the session repository
+    private void saveFinanceSession() {
+
+        FinanceSessionRepository.totalBalanceSen = totalBalanceSen;
+        FinanceSessionRepository.incomeSen = incomeSen;
+        FinanceSessionRepository.expensesSen = expensesSen;
+    }
+
     // Automatically hide financial amounts when paused
     @Override
     protected void onPause() {
@@ -1041,9 +1075,9 @@ public class FinancialManagementActivity extends AppCompatActivity {
         }
     }
 
-    // Store transaction history temporarily in memory
+    // Retrieve transaction history from the session repository
     private final java.util.List<FinanceTransaction>
-            transactionHistory = new java.util.ArrayList<>();
+            transactionHistory = FinanceSessionRepository.transactionHistory;
 
     // Define supported transaction types
     private enum TransactionType {
@@ -1086,17 +1120,24 @@ public class FinancialManagementActivity extends AppCompatActivity {
         TextView categoryLabel = dialog.findViewById(
                 R.id.tvFinanceTransactionCategoryLabel);
 
-        // Configure expense form appearance
+        // Connect transaction form title
+        TextView title = dialog.findViewById(
+                R.id.tvFinanceTransactionTitle);
+
+        // Configure transaction form appearance
         if (isExpense) {
 
-            TextView title = dialog.findViewById(
-                    R.id.tvFinanceTransactionTitle);
-
-            title.setText(R.string.finance_add_expense);
+            title.setText(isEditMode
+                    ? R.string.finance_edit_expense
+                    : R.string.finance_add_expense);
 
             accountLabel.setText(R.string.finance_pay_from);
 
             categoryLabel.setText(R.string.finance_expense_category);
+
+        } else if (isEditMode) {
+
+            title.setText(R.string.finance_edit_income);
         }
 
         // Connect transaction amount input
@@ -1106,6 +1147,13 @@ public class FinancialManagementActivity extends AppCompatActivity {
         // Apply automatic currency formatting
         setupFinanceAmountInput(transactionAmount);
 
+        // Populate original amount when editing
+        if (isEditMode) {
+
+            transactionAmount.setText(
+                    String.valueOf(editingTransaction.amountSen));
+        }
+
         // Connect transaction account selection
         View transactionAccountButton =
                 dialog.findViewById(R.id.btnFinanceTransactionAccount);
@@ -1113,7 +1161,24 @@ public class FinancialManagementActivity extends AppCompatActivity {
         TextView transactionAccountName =
                 dialog.findViewById(R.id.tvFinanceTransactionAccount);
 
-// Handle account selection
+        // Populate original account when editing
+        if (isEditMode) {
+
+            // Restore original account identifier
+            transactionAccountName.setTag(
+                    editingTransaction.accountKey);
+
+            // Display original account name
+            transactionAccountName.setText(
+                    getFinanceAccountDisplayName(
+                            editingTransaction.accountKey));
+
+            // Apply selected account text color
+            transactionAccountName.setTextColor(
+                    android.graphics.Color.parseColor("#172B43"));
+        }
+
+        // Handle account selection
         transactionAccountButton.setOnClickListener(v -> {
 
             // Check whether any accounts exist
@@ -1198,6 +1263,22 @@ public class FinancialManagementActivity extends AppCompatActivity {
         TextView transactionCategoryName =
                 dialog.findViewById(R.id.tvFinanceTransactionCategory);
 
+        // Populate original category when editing
+        if (isEditMode) {
+
+            // Restore original category selection
+            transactionCategoryName.setTag(
+                    editingTransaction.category);
+
+            // Display original category name
+            transactionCategoryName.setText(
+                    editingTransaction.category);
+
+            // Apply selected category text color
+            transactionCategoryName.setTextColor(
+                    android.graphics.Color.parseColor("#172B43"));
+        }
+
         // Retrieve categories based on transaction type
         String[] incomeCategories =
                 getResources().getStringArray(
@@ -1251,6 +1332,13 @@ public class FinancialManagementActivity extends AppCompatActivity {
         // Retrieve current date and time
         java.util.Calendar selectedDateTime =
                 java.util.Calendar.getInstance();
+
+        // Restore original date and time when editing
+        if (isEditMode) {
+
+            selectedDateTime.setTimeInMillis(
+                    editingTransaction.timestampMillis);
+        }
 
         // Configure date format
         java.text.SimpleDateFormat dateFormat =
@@ -1334,6 +1422,17 @@ public class FinancialManagementActivity extends AppCompatActivity {
             timePicker.show();
         });
 
+        // Connect optional transaction notes
+        EditText transactionNotes =
+                dialog.findViewById(
+                        R.id.etFinanceTransactionNotes);
+
+        // Populate original notes when editing
+        if (isEditMode) {
+            transactionNotes.setText(
+                    editingTransaction.notes);
+        }
+
         // Connect Save Transaction button
         com.google.android.material.button.MaterialButton saveTransactionButton =
                 dialog.findViewById(R.id.btnFinanceSaveTransaction);
@@ -1352,6 +1451,13 @@ public class FinancialManagementActivity extends AppCompatActivity {
                             R.color.finance_expense_save_tint
                     )
             );
+        }
+
+        // Display Save Changes button in edit mode
+        if (isEditMode) {
+
+            saveTransactionButton.setText(
+                    R.string.finance_save_changes);
         }
 
         // Validate income and expense transaction information
@@ -1396,15 +1502,95 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     Arrays.asList(incomeCategories).contains(
                             transactionCategoryName.getTag());
 
-            // Check sufficient balance for expenses only
+            // Determine available balance for expense validation
+            long availableBalanceSen =
+                    accountValid ? accountBalanceSen : 0L;
+
+            boolean balanceCalculationValid = true;
+
+            // Restore original expense amount for validation
+            if (isEditMode
+                    && isExpense
+                    && accountValid
+                    && editingTransaction.accountKey.equals(
+                    transactionAccountName.getTag())) {
+
+                try {
+
+                    availableBalanceSen = Math.addExact(
+                            availableBalanceSen,
+                            editingTransaction.amountSen);
+
+                } catch (ArithmeticException e) {
+
+                    balanceCalculationValid = false;
+                }
+            }
+
+            // Check sufficient balance for expenses
             boolean insufficientBalance =
                     isExpense
                             && accountValid
                             && amountValid
-                            && amountSen > accountBalanceSen;
+                            && (!balanceCalculationValid
+                            || amountSen > availableBalanceSen);
+
+            // Validate balance when editing income
+            boolean invalidIncomeEdit = false;
+
+            if (isEditMode
+                    && !isExpense
+                    && accountValid
+                    && amountValid) {
+
+                Long originalAccountBalance =
+                        existingAccounts.get(
+                                editingTransaction.accountKey);
+
+                if (originalAccountBalance == null) {
+
+                    invalidIncomeEdit = true;
+
+                } else {
+
+                    try {
+
+                        // Determine whether the account remains unchanged
+                        boolean sameAccount =
+                                editingTransaction.accountKey.equals(
+                                        transactionAccountName.getTag());
+
+                        if (sameAccount) {
+
+                            // Calculate the difference between both amounts
+                            long incomeDifference = Math.subtractExact(
+                                    amountSen,
+                                    editingTransaction.amountSen);
+
+                            // Calculate the resulting account balance
+                            long resultingBalance = Math.addExact(
+                                    originalAccountBalance,
+                                    incomeDifference);
+
+                            invalidIncomeEdit = resultingBalance < 0;
+
+                        } else {
+
+                            // Ensure original income can be removed
+                            invalidIncomeEdit =
+                                    originalAccountBalance
+                                            < editingTransaction.amountSen;
+                        }
+
+                    } catch (ArithmeticException e) {
+
+                        invalidIncomeEdit = true;
+                    }
+                }
+            }
 
             // Display insufficient balance warning
-            if (insufficientBalance) {
+            if (insufficientBalance || invalidIncomeEdit) {
 
                 transactionAmount.setError(
                         getString(R.string.finance_insufficient_funds));
@@ -1420,7 +1606,8 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     amountValid
                             && accountValid
                             && categoryValid
-                            && !insufficientBalance;
+                            && !insufficientBalance
+                            && !invalidIncomeEdit;
 
             // Enable or disable Save button
             saveTransactionButton.setEnabled(formValid);
@@ -1495,6 +1682,80 @@ public class FinancialManagementActivity extends AppCompatActivity {
                 return;
             }
 
+            // Handle editing separately from adding transactions
+            if (isEditMode) {
+
+                try {
+
+                    // Retrieve edited transaction amount
+                    String input = transactionAmount.getText()
+                            .toString()
+                            .replace(",", "")
+                            .trim();
+
+                    // Convert Malaysian Ringgit into sen
+                    long amountSen = new BigDecimal(input)
+                            .movePointRight(2)
+                            .longValueExact();
+
+                    // Create updated transaction record
+                    FinanceTransaction updatedTransaction =
+                            new FinanceTransaction(
+                                    type,
+                                    key,
+                                    transactionCategoryName.getText()
+                                            .toString(),
+                                    amountSen,
+                                    selectedDateTime.getTimeInMillis(),
+                                    transactionNotes.getText()
+                                            .toString()
+                                            .trim()
+                            );
+
+                    // Safely replace original transaction
+                    boolean updated = replaceFinanceTransaction(
+                            editingTransaction,
+                            updatedTransaction);
+
+                    // Reject unsuccessful modifications
+                    if (!updated) {
+
+                        Toast.makeText(
+                                this,
+                                "Unable to update transaction. Please check the amount and account balances.",
+                                Toast.LENGTH_LONG
+                        ).show();
+
+                        return;
+                    }
+
+                    // Prevent duplicate submission
+                    v.setEnabled(false);
+
+                    // Refresh financial dashboard and history
+                    updateBalanceVisibility();
+
+                    // Close editing form
+                    dialog.dismiss();
+
+                    // Display successful update confirmation
+                    Toast.makeText(
+                            this,
+                            "Transaction updated successfully.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+
+                } catch (NumberFormatException |
+                         ArithmeticException e) {
+
+                    transactionAmount.setError(
+                            "Please check the amount");
+                }
+
+                // Prevent execution of the Add Transaction logic
+                return;
+            }
+
             // Prepare updated financial balances
             final long newBalance;
             final long newAssets;
@@ -1557,11 +1818,6 @@ public class FinancialManagementActivity extends AppCompatActivity {
                             incomeSen, amountSen);
                 }
 
-                // Retrieve optional transaction notes
-                EditText transactionNotes =
-                        dialog.findViewById(
-                                R.id.etFinanceTransactionNotes);
-
                 // Create a transaction record
                 FinanceTransaction transaction =
                         new FinanceTransaction(
@@ -1598,6 +1854,9 @@ public class FinancialManagementActivity extends AppCompatActivity {
             totalBalanceSen = newAssets;
             incomeSen = newIncome;
             expensesSen = newExpenses;
+
+            // Preserve updated financial totals
+            saveFinanceSession();
 
             // Refresh dashboard and individual accounts
             updateBalanceVisibility();
@@ -1968,6 +2227,248 @@ public class FinancialManagementActivity extends AppCompatActivity {
     // Shared financial authentication request
     private Runnable requestFinanceAuthentication;
 
+    // Safely adjust a temporary account balance
+    private void adjustFinanceAccountBalance(
+            java.util.Map<String, Long> balances,
+            String accountKey,
+            long adjustmentSen) {
+
+        // Retrieve existing account balance
+        Long currentBalance = balances.get(accountKey);
+
+        // Reject missing accounts
+        if (currentBalance == null) {
+
+            throw new IllegalArgumentException(
+                    "Account not found");
+        }
+
+        // Calculate updated balance safely
+        long updatedBalance = Math.addExact(
+                currentBalance,
+                adjustmentSen);
+
+        // Update temporary account balance
+        balances.put(accountKey, updatedBalance);
+    }
+
+    // Apply or reverse a transaction's account balance impact
+    private void applyFinanceTransactionImpact(
+            java.util.Map<String, Long> balances,
+            FinanceTransaction transaction,
+            boolean reverse) {
+
+        // Determine adjustment direction
+        long amount = reverse
+                ? Math.negateExact(transaction.amountSen)
+                : transaction.amountSen;
+
+        switch (transaction.type) {
+
+            case INCOME:
+
+                adjustFinanceAccountBalance(
+                        balances,
+                        transaction.accountKey,
+                        amount);
+
+                break;
+
+            case EXPENSE:
+
+                adjustFinanceAccountBalance(
+                        balances,
+                        transaction.accountKey,
+                        Math.negateExact(amount));
+
+                break;
+
+            case TRANSFER:
+
+                // Determine transfer fee adjustment
+                long fee = reverse
+                        ? Math.negateExact(transaction.transferFeeSen)
+                        : transaction.transferFeeSen;
+
+                // Calculate total source account deduction
+                long total = Math.addExact(amount, fee);
+
+                // Adjust source account
+                adjustFinanceAccountBalance(
+                        balances,
+                        transaction.accountKey,
+                        Math.negateExact(total));
+
+                // Adjust destination account
+                adjustFinanceAccountBalance(
+                        balances,
+                        transaction.destinationAccountKey,
+                        amount);
+
+                break;
+        }
+    }
+
+    // Apply or reverse a transaction's financial totals
+    private void applyFinanceTotalsImpact(
+            long[] totals,
+            FinanceTransaction transaction,
+            boolean reverse) {
+
+        // Determine adjustment direction
+        long amount = reverse
+                ? Math.negateExact(transaction.amountSen)
+                : transaction.amountSen;
+
+        switch (transaction.type) {
+
+            case INCOME:
+
+                // Adjust total assets
+                totals[0] = Math.addExact(
+                        totals[0], amount);
+
+                // Adjust total income
+                totals[1] = Math.addExact(
+                        totals[1], amount);
+
+                break;
+
+            case EXPENSE:
+
+                // Adjust total assets
+                totals[0] = Math.subtractExact(
+                        totals[0], amount);
+
+                // Adjust total expenses
+                totals[2] = Math.addExact(
+                        totals[2], amount);
+
+                break;
+
+            case TRANSFER:
+
+                // Determine transfer fee adjustment
+                long fee = reverse
+                        ? Math.negateExact(transaction.transferFeeSen)
+                        : transaction.transferFeeSen;
+
+                // Adjust total assets using transfer fee only
+                totals[0] = Math.subtractExact(
+                        totals[0], fee);
+
+                // Record transfer fee as an expense
+                totals[2] = Math.addExact(
+                        totals[2], fee);
+
+                break;
+        }
+    }
+
+    // Safely replace an existing financial transaction
+    private boolean replaceFinanceTransaction(
+            FinanceTransaction original,
+            FinanceTransaction updated) {
+
+        // Validate transaction references and types
+        if (original == null
+                || updated == null
+                || original.type != updated.type
+                || updated.amountSen <= 0
+                || updated.transferFeeSen < 0) {
+
+            return false;
+        }
+
+        // Prevent transfers between the same account
+        if (updated.type == TransactionType.TRANSFER
+                && (updated.destinationAccountKey == null
+                || updated.destinationAccountKey.equals(
+                updated.accountKey))) {
+
+            return false;
+        }
+
+        // Locate original transaction
+        int transactionIndex =
+                transactionHistory.indexOf(original);
+
+        // Reject missing transaction records
+        if (transactionIndex < 0) {
+
+            return false;
+        }
+
+        // Create temporary account balances
+        java.util.Map<String, Long> temporaryBalances =
+                new java.util.LinkedHashMap<>(existingAccounts);
+
+        // Create temporary financial totals
+        long[] temporaryTotals = {
+                totalBalanceSen,
+                incomeSen,
+                expensesSen
+        };
+
+        try {
+
+            // Reverse original transaction
+            applyFinanceTransactionImpact(
+                    temporaryBalances, original, true);
+
+            applyFinanceTotalsImpact(
+                    temporaryTotals, original, true);
+
+            // Apply updated transaction
+            applyFinanceTransactionImpact(
+                    temporaryBalances, updated, false);
+
+            applyFinanceTotalsImpact(
+                    temporaryTotals, updated, false);
+
+            // Validate all resulting account balances
+            for (long balance : temporaryBalances.values()) {
+
+                if (balance < 0) {
+
+                    return false;
+                }
+            }
+
+            // Validate all resulting financial totals
+            for (long total : temporaryTotals) {
+
+                if (total < 0) {
+
+                    return false;
+                }
+            }
+
+        } catch (ArithmeticException |
+                 IllegalArgumentException e) {
+
+            // Reject invalid financial calculations
+            return false;
+        }
+
+        // Commit validated account balances
+        existingAccounts.clear();
+        existingAccounts.putAll(temporaryBalances);
+
+        // Commit validated financial totals
+        totalBalanceSen = temporaryTotals[0];
+        incomeSen = temporaryTotals[1];
+        expensesSen = temporaryTotals[2];
+
+        // Replace original transaction without duplication
+        transactionHistory.set(transactionIndex, updated);
+
+        // Preserve updated financial totals
+        saveFinanceSession();
+
+        return true;
+    }
+
     // Open the appropriate transaction editing form
     private void openEditTransaction(FinanceTransaction transaction) {
 
@@ -2051,6 +2552,23 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
         // Monitor activity lifecycle changes
         getLifecycle().addObserver(detailsObserver);
+
+        // Connect Edit Transaction button
+        View editTransactionButton = dialog.findViewById(
+                R.id.btnFinanceEditTransaction);
+
+        // Enable transaction editing
+        editTransactionButton.setEnabled(true);
+
+        // Handle Edit Transaction button
+        editTransactionButton.setOnClickListener(v -> {
+
+            // Close transaction details
+            dialog.dismiss();
+
+            // Open the appropriate editing form
+            openEditTransaction(transaction);
+        });
 
         // Connect transaction summary components
         TextView detailsType = dialog.findViewById(
@@ -2337,6 +2855,16 @@ public class FinancialManagementActivity extends AppCompatActivity {
             dialog.setContentView(
                     R.layout.bottom_sheet_finance_transfer);
 
+            // Configure transfer title when editing
+            TextView transferTitle = dialog.findViewById(
+                    R.id.tvFinanceTransferTitle);
+
+            if (isEditMode) {
+
+                transferTitle.setText(
+                        R.string.finance_edit_transfer);
+            }
+
             // Connect transfer amount input
             EditText transferAmount = dialog.findViewById(
                     R.id.etFinanceTransferAmount);
@@ -2348,6 +2876,18 @@ public class FinancialManagementActivity extends AppCompatActivity {
             // Apply automatic financial amount formatting
             setupFinanceAmountInput(transferAmount);
             setupFinanceAmountInput(transferFee);
+
+            // Populate original transfer amounts when editing
+            if (isEditMode) {
+
+                // Restore original transfer amount
+                transferAmount.setText(
+                        String.valueOf(editingTransaction.amountSen));
+
+                // Restore original transfer fee
+                transferFee.setText(
+                        String.valueOf(editingTransaction.transferFeeSen));
+            }
 
             // Connect total deduction display
             TextView transferTotal = dialog.findViewById(
@@ -2434,6 +2974,32 @@ public class FinancialManagementActivity extends AppCompatActivity {
             TextView transferToName = dialog.findViewById(
                     R.id.tvFinanceTransferTo);
 
+        // Restore original transfer accounts when editing
+        if (isEditMode) {
+
+            // Restore source account
+            transferFromName.setTag(
+                    editingTransaction.accountKey);
+
+            transferFromName.setText(
+                    getFinanceAccountDisplayName(
+                            editingTransaction.accountKey));
+
+            transferFromName.setTextColor(
+                    Color.parseColor("#172B43"));
+
+            // Restore destination account
+            transferToName.setTag(
+                    editingTransaction.destinationAccountKey);
+
+            transferToName.setText(
+                    getFinanceAccountDisplayName(
+                            editingTransaction.destinationAccountKey));
+
+            transferToName.setTextColor(
+                    Color.parseColor("#172B43"));
+        }
+
             // Handle source and destination account selection
             View.OnClickListener transferAccountListener = v -> {
 
@@ -2463,8 +3029,10 @@ public class FinancialManagementActivity extends AppCompatActivity {
                         new java.util.ArrayList<>(
                                 existingAccounts.keySet());
 
-                // Exclude the account selected on the other side
-                availableKeys.remove(otherAccount.getTag());
+                // Exclude the opposite account only when three or more accounts exist
+                if (existingAccounts.size() >= 3) {
+                    availableKeys.remove(otherAccount.getTag());
+                }
 
                 // Prepare account display names
                 String[] accountNames =
@@ -2508,6 +3076,32 @@ public class FinancialManagementActivity extends AppCompatActivity {
                                 selectedIndex,
                                 (selectionDialog, which) -> {
 
+                                    // Automatically switch accounts when only two accounts exist
+                                    if (existingAccounts.size() == 2) {
+
+                                        String selectedKey = availableKeys.get(which);
+
+                                        for (String key : existingAccounts.keySet()) {
+
+                                            if (!key.equals(selectedKey)) {
+
+                                                // Update the opposite account identifier
+                                                otherAccount.setTag(key);
+
+                                                // Display the opposite account name
+                                                otherAccount.setText(
+                                                        getFinanceAccountDisplayName(key));
+
+                                                // Apply selected account text colour
+                                                otherAccount.setTextColor(
+                                                        android.graphics.Color.parseColor(
+                                                                "#172B45"));
+
+                                                break;
+                                            }
+                                        }
+                                    }
+
                                     // Store selected account identifier
                                     selectedAccount.setTag(
                                             availableKeys.get(which));
@@ -2545,6 +3139,12 @@ public class FinancialManagementActivity extends AppCompatActivity {
             // Retrieve current date and time
             java.util.Calendar selectedDateTime =
                     java.util.Calendar.getInstance();
+
+            // Restore original transaction date and time when editing
+            if (isEditMode) {
+                selectedDateTime.setTimeInMillis(
+                        editingTransaction.timestampMillis);
+            }
 
             // Configure date format
             java.text.SimpleDateFormat dateFormat =
@@ -2636,6 +3236,13 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     confirmTransferButton = dialog.findViewById(
                     R.id.btnFinanceConfirmTransfer);
 
+            // Configure Save Changes button when editing
+            if (isEditMode) {
+
+                confirmTransferButton.setText(
+                        R.string.finance_save_changes);
+            }
+
             // Validate transfer information
             Runnable validateTransferForm = () -> {
 
@@ -2683,11 +3290,59 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     Long availableBalance = fromKey == null
                             ? null : existingAccounts.get(fromKey);
 
-                    // Check sufficient balance including transfer fee
+// Check sufficient balance for new transfers
                     boolean insufficientBalance =
-                            availableBalance != null
+                            !isEditMode
+                                    && availableBalance != null
                                     && amountSen > 0
                                     && totalDeductionSen > availableBalance;
+
+// Validate resulting balances when editing
+                    if (isEditMode
+                            && accountsValid
+                            && amountSen > 0
+                            && feeSen >= 0) {
+
+                        // Create temporary account balances
+                        java.util.Map<String, Long> temporaryBalances =
+                                new java.util.LinkedHashMap<>(existingAccounts);
+
+                        try {
+
+                            // Reverse the original transfer
+                            applyFinanceTransactionImpact(
+                                    temporaryBalances,
+                                    editingTransaction,
+                                    true);
+
+                            // Deduct updated amount and fee from source
+                            adjustFinanceAccountBalance(
+                                    temporaryBalances,
+                                    fromKey,
+                                    Math.negateExact(totalDeductionSen));
+
+                            // Add updated amount to destination
+                            adjustFinanceAccountBalance(
+                                    temporaryBalances,
+                                    toKey,
+                                    amountSen);
+
+                            // Reject any negative resulting account balance
+                            for (long balance : temporaryBalances.values()) {
+
+                                if (balance < 0) {
+
+                                    insufficientBalance = true;
+                                    break;
+                                }
+                            }
+
+                        } catch (ArithmeticException |
+                                 IllegalArgumentException e) {
+
+                            insufficientBalance = true;
+                        }
+                    }
 
                     // Display insufficient balance warning
                     if (insufficientBalance) {
@@ -2763,7 +3418,13 @@ public class FinancialManagementActivity extends AppCompatActivity {
             EditText transferNotes = dialog.findViewById(
                     R.id.etFinanceTransferNotes);
 
-// Handle Confirm Transfer button
+            // Restore original transfer notes when editing
+            if (isEditMode) {
+
+                transferNotes.setText(editingTransaction.notes);
+            }
+
+            // Handle Confirm Transfer button
             confirmTransferButton.setOnClickListener(v -> {
 
                 // Prevent repeated submissions
@@ -2801,6 +3462,88 @@ public class FinancialManagementActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT
                     ).show();
 
+                    return;
+                }
+
+                // Handle editing separately from new transfers
+                if (isEditMode) {
+
+                    try {
+
+                        // Retrieve updated transfer amount
+                        String amountDigits = transferAmount.getText()
+                                .toString()
+                                .replaceAll("[^0-9]", "");
+
+                        // Retrieve updated transfer fee
+                        String feeDigits = transferFee.getText()
+                                .toString()
+                                .replaceAll("[^0-9]", "");
+
+                        // Convert input into sen
+                        long amountSen = amountDigits.isEmpty()
+                                ? 0L : Long.parseLong(amountDigits);
+
+                        long feeSen = feeDigits.isEmpty()
+                                ? 0L : Long.parseLong(feeDigits);
+
+                        // Create updated transfer record
+                        FinanceTransaction updatedTransaction =
+                                new FinanceTransaction(
+                                        TransactionType.TRANSFER,
+                                        fromKey,
+                                        feeSen > 0
+                                                ? getString(R.string.finance_transfer_fee_category)
+                                                : "Transfer",
+                                        amountSen,
+                                        selectedDateTime.getTimeInMillis(),
+                                        transferNotes.getText()
+                                                .toString().trim(),
+                                        toKey,
+                                        feeSen
+                                );
+
+                        // Safely replace original transfer
+                        boolean updated = replaceFinanceTransaction(
+                                editingTransaction,
+                                updatedTransaction);
+
+                        // Reject unsuccessful modifications
+                        if (!updated) {
+
+                            Toast.makeText(
+                                    this,
+                                    "Unable to update transfer. Please check the amount and account balances.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+
+                            return;
+                        }
+
+                        // Prevent duplicate submission
+                        v.setEnabled(false);
+
+                        // Refresh dashboard and transaction history
+                        updateBalanceVisibility();
+
+                        // Close editing form
+                        dialog.dismiss();
+
+                        // Display successful update confirmation
+                        Toast.makeText(
+                                this,
+                                "Transfer updated successfully.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                    } catch (NumberFormatException |
+                             ArithmeticException e) {
+
+                        transferAmount.setError(
+                                "Please check the transfer amount and fee.");
+                    }
+
+                    // Prevent execution of new transfer logic
                     return;
                 }
 
@@ -2900,6 +3643,9 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
                 // Store one transfer record in transaction history
                 transactionHistory.add(transaction);
+
+                // Preserve updated financial totals
+                saveFinanceSession();
 
                 // Refresh dashboard, accounts and transaction history
                 updateBalanceVisibility();

@@ -17,6 +17,7 @@
 
         <!-- Transfer title -->
         <TextView
+            android:id="@+id/tvFinanceTransferTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/finance_transfer_title"
