@@ -2365,6 +2365,77 @@ public class FinancialManagementActivity extends AppCompatActivity {
         }
     }
 
+
+    // Delete a transaction and reverse its financial impact
+    private boolean deleteFinanceTransaction(FinanceTransaction transaction) {
+
+        if (transaction == null) {
+            return false;
+        }
+
+        int transactionIndex = transactionHistory.indexOf(transaction);
+
+        if (transactionIndex < 0) {
+            return false;
+        }
+
+        // Create temporary account balances for safe validation
+        java.util.Map<String, Long> temporaryBalances =
+                new java.util.LinkedHashMap<>(existingAccounts);
+
+        // Create temporary financial totals
+        long[] temporaryTotals = {
+                totalBalanceSen,
+                incomeSen,
+                expensesSen
+        };
+
+        // Reverse the original financial impact safely
+        try {
+
+            applyFinanceTransactionImpact(
+                    temporaryBalances, transaction, true);
+
+            applyFinanceTotalsImpact(
+                    temporaryTotals, transaction, true);
+
+            // Prevent negative account balances
+            for (long balance : temporaryBalances.values()) {
+                if (balance < 0L) {
+                    return false;
+                }
+            }
+
+            // Prevent negative financial totals
+            for (long total : temporaryTotals) {
+                if (total < 0L) {
+                    return false;
+                }
+            }
+
+        } catch (ArithmeticException | IllegalArgumentException e) {
+            return false;
+        }
+
+        // Commit validated account balances
+        existingAccounts.clear();
+        existingAccounts.putAll(temporaryBalances);
+
+        // Commit validated financial totals
+        totalBalanceSen = temporaryTotals[0];
+        incomeSen = temporaryTotals[1];
+        expensesSen = temporaryTotals[2];
+
+        // Remove the original transaction record
+        transactionHistory.remove(transactionIndex);
+
+        // Preserve updated financial totals
+        saveFinanceSession();
+
+        return true;
+    }
+
+
     // Safely replace an existing financial transaction
     private boolean replaceFinanceTransaction(
             FinanceTransaction original,

@@ -38,4 +38,12 @@
     <string name="finance_edit_expense">Edit expense</string>
     <string name="finance_edit_transfer">Edit transfer</string>
     <string name="finance_save_changes">Save changes</string>
+
+    <!-- Finance transaction deletion dialog -->
+    <string name="finance_delete_dialog_icon_description">Delete transaction</string>
+    <string name="finance_delete_dialog_title">Delete transaction?</string>
+    <string name="finance_delete_dialog_message">This transaction will be permanently removed and your account balances will be adjusted accordingly.</string>
+    <string name="finance_delete_dialog_warning">This action cannot be undone.</string>
+    <string name="finance_delete_dialog_cancel">Cancel</string>
+    <string name="finance_delete_dialog_confirm">Delete</string>
 </resources>
