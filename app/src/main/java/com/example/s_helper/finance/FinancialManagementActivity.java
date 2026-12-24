@@ -2111,7 +2111,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
                             android.graphics.Color.parseColor(
                                     "#E8F1FC")));
 
-            // Configure transfer amount colour
+            // Configure transfer amount color
             amount.setTextColor(
                     android.graphics.Color.parseColor(
                             "#164E91"));
@@ -2130,7 +2130,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
             // Display account name
             account.setText(accountName);
 
-            // Configure transaction icon and colour
+            // Configure transaction icon and color
             if (isExpense) {
 
                 icon.setImageResource(
@@ -2564,6 +2564,118 @@ public class FinancialManagementActivity extends AppCompatActivity {
         }
     }
 
+    // Display transaction deletion confirmation dialog
+    private void showFinanceDeleteConfirmation(
+            FinanceTransaction transaction,
+            BottomSheetDialog detailsDialog) {
+
+        // Prevent invalid transaction deletion
+        if (transaction == null) {
+            return;
+        }
+
+        // Create custom deletion confirmation dialog
+        android.app.Dialog deleteDialog =
+                new android.app.Dialog(this);
+
+        // Load custom confirmation layout
+        deleteDialog.setContentView(
+                R.layout.dialog_finance_delete_transaction);
+
+        // Configure transparent window background
+        if (deleteDialog.getWindow() != null) {
+
+            deleteDialog.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(
+                            android.graphics.Color.TRANSPARENT));
+
+            // Configure responsive dialog dimensions
+            deleteDialog.getWindow().setLayout(
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.90),
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        // Connect Cancel button
+        View cancelDeleteButton = deleteDialog.findViewById(
+                R.id.btnFinanceCancelDelete);
+
+        // Cancel deletion without modifying financial data
+        cancelDeleteButton.setOnClickListener(v -> {
+            deleteDialog.dismiss();
+        });
+
+
+// Connect Confirm Delete button
+        View confirmDeleteButton = deleteDialog.findViewById(
+                R.id.btnFinanceConfirmDelete);
+
+// Handle confirmed transaction deletion
+        confirmDeleteButton.setOnClickListener(v -> {
+
+            // Prevent repeated deletion attempts
+            confirmDeleteButton.setEnabled(false);
+
+            // Validate and delete the selected transaction
+            if (deleteFinanceTransaction(transaction)) {
+
+                // Refresh financial information
+                updateBalanceVisibility();
+
+                // Close confirmation and transaction details
+                deleteDialog.dismiss();
+                detailsDialog.dismiss();
+
+                // Notify successful deletion
+                android.widget.Toast.makeText(
+                        this,
+                        "Transaction deleted successfully",
+                        android.widget.Toast.LENGTH_SHORT
+                ).show();
+
+            } else {
+
+                // Allow another attempt after failed deletion
+                confirmDeleteButton.setEnabled(true);
+
+                // Notify unsuccessful deletion
+                android.widget.Toast.makeText(
+                        this,
+                        "Unable to delete transaction. Financial data remains unchanged.",
+                        android.widget.Toast.LENGTH_LONG
+                ).show();
+            }
+        });
+
+
+        // Protect deletion confirmation when leaving Finance
+        androidx.lifecycle.LifecycleEventObserver deleteObserver =
+                (owner, event) -> {
+
+                    // Close confirmation when activity is paused
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE
+                            && deleteDialog.isShowing()) {
+
+                        deleteDialog.dismiss();
+                    }
+                };
+
+        // Remove observer when confirmation is dismissed
+        deleteDialog.setOnDismissListener(ignored ->
+                getLifecycle().removeObserver(deleteObserver));
+
+        // Monitor activity lifecycle changes
+        getLifecycle().addObserver(deleteObserver);
+
+        // Allow cancellation using Back or outside touch
+        deleteDialog.setCancelable(true);
+        deleteDialog.setCanceledOnTouchOutside(true);
+
+        // Display deletion confirmation dialog
+        deleteDialog.show();
+
+
+    }
+
     // Display selected transaction details
     private void showFinanceTransactionDetails(FinanceTransaction transaction) {
 
@@ -2639,6 +2751,20 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
             // Open the appropriate editing form
             openEditTransaction(transaction);
+        });
+
+        // Connect Delete Transaction button
+        View deleteTransactionButton = dialog.findViewById(
+                R.id.btnFinanceDeleteTransaction);
+
+        // Enable transaction deletion
+        deleteTransactionButton.setEnabled(true);
+
+        // Handle Delete Transaction button
+        deleteTransactionButton.setOnClickListener(v -> {
+
+            // Display deletion confirmation
+            showFinanceDeleteConfirmation(transaction, dialog);
         });
 
         // Connect transaction summary components
@@ -3163,7 +3289,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
                                                 otherAccount.setText(
                                                         getFinanceAccountDisplayName(key));
 
-                                                // Apply selected account text colour
+                                                // Apply selected account text color
                                                 otherAccount.setTextColor(
                                                         android.graphics.Color.parseColor(
                                                                 "#172B45"));
@@ -3181,7 +3307,7 @@ public class FinancialManagementActivity extends AppCompatActivity {
                                     selectedAccount.setText(
                                             accountNames[which]);
 
-                                    // Update selected text colour
+                                    // Update selected text color
                                     selectedAccount.setTextColor(
                                             android.graphics.Color.parseColor(
                                                     "#172B45"));
