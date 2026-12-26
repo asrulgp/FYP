@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Selected budget period -->
+    <item android:state_selected="true">
+        <layer-list>
+            <item
+                android:width="20dp"
+                android:height="20dp"
+                android:gravity="top|end"
+                android:top="8dp"
+                android:end="8dp"
+                android:drawable="@drawable/ic_finance_budget_selected" />
+        </layer-list>
+    </item>
+
+    <!-- Unselected budget period -->
+    <item android:drawable="@android:color/transparent" />
+
+</selector>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Calendar outline -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#164E91"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5,4 H19
+            Q21,4 21,6
+            V20
+            Q21,22 19,22
+            H5
+            Q3,22 3,20
+            V6
+            Q3,4 5,4 Z
+            M8,2 V6
+            M16,2 V6
+            M3,9 H21" />
+
+    <!-- Calendar date grid -->
+    <path
+        android:fillColor="#164E91"
+        android:pathData="M7,12 h2 v2 h-2 Z
+            M11,12 h2 v2 h-2 Z
+            M15,12 h2 v2 h-2 Z
+            M7,16 h2 v2 h-2 Z
+            M11,16 h2 v2 h-2 Z
+            M15,16 h2 v2 h-2 Z" />
+
+</vector>

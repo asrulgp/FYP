@@ -24,6 +24,7 @@ import android.text.TextWatcher;
 import android.text.method.DigitsKeyListener;
 import android.widget.EditText;
 
+import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.Locale;
 
@@ -39,6 +40,11 @@ import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import android.widget.Toast;
+
+import com.example.s_helper.finance.budget.BudgetPlan;
+import com.example.s_helper.finance.budget.BudgetRepository;
+import com.example.s_helper.finance.budget.BudgetRenewalConflict;
+
 
 public class FinancialManagementActivity extends AppCompatActivity {
     // Financial balance information
@@ -126,6 +132,21 @@ public class FinancialManagementActivity extends AppCompatActivity {
         android.widget.ScrollView historyScroll =
                 findViewById(R.id.financeHistoryScrollView);
 
+        // Connect Budget Management page components
+        View budgetPage =
+                findViewById(R.id.financeBudgetManagementPage);
+
+        android.widget.ScrollView budgetScroll =
+                findViewById(R.id.financeBudgetManagementScrollView);
+
+        // Initialize Budget Management empty state
+        findViewById(R.id.financeBudgetManagementEmptyState)
+                .setVisibility(View.VISIBLE);
+
+        // Hide budget options when no active budget exists
+        findViewById(R.id.btnFinanceBudgetOptions)
+                .setVisibility(View.GONE);
+
         // Preserve original navigation visibility
         int originalNavigationVisibility =
                 bottomNavigation.getVisibility();
@@ -156,6 +177,32 @@ public class FinancialManagementActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(
                 this, historyBackCallback);
 
+        // Handle system back navigation from Budget Management
+        androidx.activity.OnBackPressedCallback budgetBackCallback =
+                new androidx.activity.OnBackPressedCallback(false) {
+
+                    @Override
+                    public void handleOnBackPressed() {
+
+                        // Disable budget back handling
+                        setEnabled(false);
+
+                        // Hide Budget Management page
+                        budgetPage.setVisibility(View.GONE);
+
+                        // Restore Finance dashboard
+                        dashboard.setVisibility(View.VISIBLE);
+
+                        // Restore bottom navigation
+                        bottomNavigation.setVisibility(
+                                originalNavigationVisibility);
+                    }
+                };
+
+        // Register Budget Management back callback
+        getOnBackPressedDispatcher().addCallback(
+                this, budgetBackCallback);
+
         // Open transaction history after financial authentication
         Runnable openTransactionHistory = () -> {
 
@@ -176,10 +223,51 @@ public class FinancialManagementActivity extends AppCompatActivity {
             historyScroll.scrollTo(0, 0);
         };
 
+        // Open Budget Management page
+        Runnable openBudgetManagement = () -> {
+
+            // Disable transaction history navigation
+            historyBackCallback.setEnabled(false);
+
+            // Hide transaction history page
+            historyPage.setVisibility(View.GONE);
+
+            // Hide dashboard components
+            dashboard.setVisibility(View.GONE);
+            bottomNavigation.setVisibility(View.GONE);
+
+            // Display Budget Management page
+            budgetPage.setVisibility(View.VISIBLE);
+
+            // Enable budget back handling
+            budgetBackCallback.setEnabled(true);
+
+            // Return to the top of Budget Management
+            budgetScroll.scrollTo(0, 0);
+        };
+
         // Handle transaction history back arrow
         findViewById(R.id.btnFinanceHistoryBack)
                 .setOnClickListener(v ->
                         historyBackCallback.handleOnBackPressed());
+
+        // Handle Budget Management back arrow
+        findViewById(R.id.btnFinanceBudgetBack)
+                .setOnClickListener(v ->
+                        budgetBackCallback.handleOnBackPressed());
+
+        // Open Budget Management from dashboard
+        findViewById(R.id.btnFinanceViewBudget)
+                .setOnClickListener(v ->
+                        openBudgetManagement.run());
+
+        // Open Create Budget dialog from the Finance Dashboard
+        findViewById(R.id.btnFinanceCreateBudget)
+                .setOnClickListener(v -> showCreateBudgetDialog());
+
+        // Open Create Budget dialog from the Budget Management page
+        findViewById(R.id.btnFinanceCreateBudgetFromPage)
+                .setOnClickListener(v -> showCreateBudgetDialog());
 
         // Handle My Accounts expansion and collapse
         findViewById(R.id.btnFinanceAccountBar)
@@ -2031,144 +2119,144 @@ public class FinancialManagementActivity extends AppCompatActivity {
             TextView dateTime =
                     row.findViewById(R.id.tvFinanceHistoryDateTime);
 
-        // Identify transaction type
-        boolean isExpense =
-                transaction.type == TransactionType.EXPENSE;
+            // Identify transaction type
+            boolean isExpense =
+                    transaction.type == TransactionType.EXPENSE;
 
-        boolean isTransfer =
-                transaction.type == TransactionType.TRANSFER;
+            boolean isTransfer =
+                    transaction.type == TransactionType.TRANSFER;
 
 // Retrieve source account display name
-        String accountName = transaction.accountKey;
+            String accountName = transaction.accountKey;
 
-        if (accountName.startsWith("BANK_")) {
+            if (accountName.startsWith("BANK_")) {
 
-            accountName = accountName.substring(
-                    "BANK_".length());
-
-        } else if (accountName.startsWith("EWALLET_")) {
-
-            accountName = accountName.substring(
-                    "EWALLET_".length());
-
-        } else if (accountName.equals("CASH")) {
-
-            accountName = "Cash";
-        }
-
-// Display transfer transaction
-        if (isTransfer) {
-
-            category.setText("Transfer");
-
-            // Retrieve destination account display name
-            String destinationName =
-                    transaction.destinationAccountKey;
-
-            if (destinationName == null) {
-
-                destinationName = "Unknown account";
-
-            } else if (destinationName.startsWith("BANK_")) {
-
-                destinationName = destinationName.substring(
+                accountName = accountName.substring(
                         "BANK_".length());
 
-            } else if (destinationName.startsWith("EWALLET_")) {
+            } else if (accountName.startsWith("EWALLET_")) {
 
-                destinationName = destinationName.substring(
+                accountName = accountName.substring(
                         "EWALLET_".length());
 
-            } else if (destinationName.equals("CASH")) {
+            } else if (accountName.equals("CASH")) {
 
-                destinationName = "Cash";
+                accountName = "Cash";
             }
 
-            // Display transfer direction
-            String transferDescription =
-                    accountName + " → " + destinationName;
+// Display transfer transaction
+            if (isTransfer) {
 
-            // Display transfer fee only when applicable
-            if (transaction.transferFeeSen > 0) {
+                category.setText("Transfer");
 
-                transferDescription += "\nTransfer fee: "
-                        + (isBalanceVisible
-                        ? formatAmount(transaction.transferFeeSen)
-                        : "RM ••••••");
-            }
+                // Retrieve destination account display name
+                String destinationName =
+                        transaction.destinationAccountKey;
 
-            // Allow multiple lines for transfer information
-            account.setSingleLine(false);
-            account.setMaxLines(5);
-            account.setText(transferDescription);
+                if (destinationName == null) {
 
-            // Configure transfer icon
-            icon.setImageResource(
-                    R.drawable.ic_finance_transfer);
+                    destinationName = "Unknown account";
 
-            icon.setBackgroundTintList(
-                    android.content.res.ColorStateList.valueOf(
-                            android.graphics.Color.parseColor(
-                                    "#E8F1FC")));
+                } else if (destinationName.startsWith("BANK_")) {
 
-            // Configure transfer amount color
-            amount.setTextColor(
-                    android.graphics.Color.parseColor(
-                            "#164E91"));
+                    destinationName = destinationName.substring(
+                            "BANK_".length());
 
-            // Display transfer amount without positive or negative sign
-            amount.setText(
-                    isBalanceVisible
-                            ? formatAmount(transaction.amountSen)
+                } else if (destinationName.startsWith("EWALLET_")) {
+
+                    destinationName = destinationName.substring(
+                            "EWALLET_".length());
+
+                } else if (destinationName.equals("CASH")) {
+
+                    destinationName = "Cash";
+                }
+
+                // Display transfer direction
+                String transferDescription =
+                        accountName + " → " + destinationName;
+
+                // Display transfer fee only when applicable
+                if (transaction.transferFeeSen > 0) {
+
+                    transferDescription += "\nTransfer fee: "
+                            + (isBalanceVisible
+                            ? formatAmount(transaction.transferFeeSen)
                             : "RM ••••••");
+                }
 
-        } else {
+                // Allow multiple lines for transfer information
+                account.setSingleLine(false);
+                account.setMaxLines(5);
+                account.setText(transferDescription);
 
-            // Display income or expense category
-            category.setText(transaction.category);
-
-            // Display account name
-            account.setText(accountName);
-
-            // Configure transaction icon and color
-            if (isExpense) {
-
+                // Configure transfer icon
                 icon.setImageResource(
-                        R.drawable.ic_finance_expense);
+                        R.drawable.ic_finance_transfer);
 
                 icon.setBackgroundTintList(
-                        getColorStateList(
-                                R.color.finance_expense_light));
+                        android.content.res.ColorStateList.valueOf(
+                                android.graphics.Color.parseColor(
+                                        "#E8F1FC")));
 
+                // Configure transfer amount color
                 amount.setTextColor(
-                        getColor(R.color.finance_expense_save_tint));
+                        android.graphics.Color.parseColor(
+                                "#164E91"));
 
-            } else {
-
-                icon.setImageResource(
-                        R.drawable.ic_finance_income);
-
-                icon.setBackgroundTintList(
-                        getColorStateList(
-                                R.color.finance_income_light));
-
-                amount.setTextColor(
-                        android.graphics.Color.parseColor("#127651"));
-            }
-
-            // Respect financial amount visibility
-            if (isBalanceVisible) {
-
-                String prefix = isExpense ? "- " : "+ ";
-
+                // Display transfer amount without positive or negative sign
                 amount.setText(
-                        prefix + formatAmount(transaction.amountSen));
+                        isBalanceVisible
+                                ? formatAmount(transaction.amountSen)
+                                : "RM ••••••");
 
             } else {
 
-                amount.setText("RM ••••••");
+                // Display income or expense category
+                category.setText(transaction.category);
+
+                // Display account name
+                account.setText(accountName);
+
+                // Configure transaction icon and color
+                if (isExpense) {
+
+                    icon.setImageResource(
+                            R.drawable.ic_finance_expense);
+
+                    icon.setBackgroundTintList(
+                            getColorStateList(
+                                    R.color.finance_expense_light));
+
+                    amount.setTextColor(
+                            getColor(R.color.finance_expense_save_tint));
+
+                } else {
+
+                    icon.setImageResource(
+                            R.drawable.ic_finance_income);
+
+                    icon.setBackgroundTintList(
+                            getColorStateList(
+                                    R.color.finance_income_light));
+
+                    amount.setTextColor(
+                            android.graphics.Color.parseColor("#127651"));
+                }
+
+                // Respect financial amount visibility
+                if (isBalanceVisible) {
+
+                    String prefix = isExpense ? "- " : "+ ";
+
+                    amount.setText(
+                            prefix + formatAmount(transaction.amountSen));
+
+                } else {
+
+                    amount.setText("RM ••••••");
+                }
             }
-        }
 
             // Retrieve transaction date and time
             java.util.Date transactionDate =
@@ -3034,10 +3122,10 @@ public class FinancialManagementActivity extends AppCompatActivity {
         );
     }
 
-        // Display the transfer bottom sheet
-        private void showTransferBottomSheet() {
-            showTransferBottomSheet(null);
-        }
+    // Display the transfer bottom sheet
+    private void showTransferBottomSheet() {
+        showTransferBottomSheet(null);
+    }
 
     // Support adding and editing transfer transactions
     private void showTransferBottomSheet(
@@ -3046,130 +3134,130 @@ public class FinancialManagementActivity extends AppCompatActivity {
         // Determine whether the form is in edit mode
         final boolean isEditMode = editingTransaction != null;
 
-            BottomSheetDialog dialog = new BottomSheetDialog(this);
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
 
-            // Load transfer layout
-            dialog.setContentView(
-                    R.layout.bottom_sheet_finance_transfer);
+        // Load transfer layout
+        dialog.setContentView(
+                R.layout.bottom_sheet_finance_transfer);
 
-            // Configure transfer title when editing
-            TextView transferTitle = dialog.findViewById(
-                    R.id.tvFinanceTransferTitle);
+        // Configure transfer title when editing
+        TextView transferTitle = dialog.findViewById(
+                R.id.tvFinanceTransferTitle);
 
-            if (isEditMode) {
+        if (isEditMode) {
 
-                transferTitle.setText(
-                        R.string.finance_edit_transfer);
+            transferTitle.setText(
+                    R.string.finance_edit_transfer);
+        }
+
+        // Connect transfer amount input
+        EditText transferAmount = dialog.findViewById(
+                R.id.etFinanceTransferAmount);
+
+        // Connect optional transfer fee input
+        EditText transferFee = dialog.findViewById(
+                R.id.etFinanceTransferFee);
+
+        // Apply automatic financial amount formatting
+        setupFinanceAmountInput(transferAmount);
+        setupFinanceAmountInput(transferFee);
+
+        // Populate original transfer amounts when editing
+        if (isEditMode) {
+
+            // Restore original transfer amount
+            transferAmount.setText(
+                    String.valueOf(editingTransaction.amountSen));
+
+            // Restore original transfer fee
+            transferFee.setText(
+                    String.valueOf(editingTransaction.transferFeeSen));
+        }
+
+        // Connect total deduction display
+        TextView transferTotal = dialog.findViewById(
+                R.id.tvFinanceTransferTotal);
+
+        // Calculate total deduction automatically
+        Runnable updateTransferTotal = () -> {
+
+            try {
+                // Extract transfer amount in sen
+                String amountDigits = transferAmount.getText()
+                        .toString()
+                        .replaceAll("[^0-9]", "");
+
+                // Extract transfer fee in sen
+                String feeDigits = transferFee.getText()
+                        .toString()
+                        .replaceAll("[^0-9]", "");
+
+                // Treat empty inputs as zero
+                long amountSen = amountDigits.isEmpty()
+                        ? 0L : Long.parseLong(amountDigits);
+
+                long feeSen = feeDigits.isEmpty()
+                        ? 0L : Long.parseLong(feeDigits);
+
+                // Calculate total deduction safely
+                long totalSen = Math.addExact(amountSen, feeSen);
+
+                // Display formatted total deduction
+                transferTotal.setText(formatAmount(totalSen));
+
+            } catch (NumberFormatException | ArithmeticException e) {
+
+                // Handle amounts exceeding supported limits
+                transferTotal.setText("Invalid amount");
+            }
+        };
+
+        // Monitor transfer amount and fee changes
+        TextWatcher transferWatcher = new TextWatcher() {
+
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s,
+                    int start,
+                    int count,
+                    int after) {
             }
 
-            // Connect transfer amount input
-            EditText transferAmount = dialog.findViewById(
-                    R.id.etFinanceTransferAmount);
-
-            // Connect optional transfer fee input
-            EditText transferFee = dialog.findViewById(
-                    R.id.etFinanceTransferFee);
-
-            // Apply automatic financial amount formatting
-            setupFinanceAmountInput(transferAmount);
-            setupFinanceAmountInput(transferFee);
-
-            // Populate original transfer amounts when editing
-            if (isEditMode) {
-
-                // Restore original transfer amount
-                transferAmount.setText(
-                        String.valueOf(editingTransaction.amountSen));
-
-                // Restore original transfer fee
-                transferFee.setText(
-                        String.valueOf(editingTransaction.transferFeeSen));
+            @Override
+            public void onTextChanged(
+                    CharSequence s,
+                    int start,
+                    int before,
+                    int count) {
             }
 
-            // Connect total deduction display
-            TextView transferTotal = dialog.findViewById(
-                    R.id.tvFinanceTransferTotal);
+            @Override
+            public void afterTextChanged(Editable s) {
 
-            // Calculate total deduction automatically
-            Runnable updateTransferTotal = () -> {
+                updateTransferTotal.run();
+            }
+        };
 
-                try {
-                    // Extract transfer amount in sen
-                    String amountDigits = transferAmount.getText()
-                            .toString()
-                            .replaceAll("[^0-9]", "");
+        // Apply listener to both amount fields
+        transferAmount.addTextChangedListener(transferWatcher);
+        transferFee.addTextChangedListener(transferWatcher);
 
-                    // Extract transfer fee in sen
-                    String feeDigits = transferFee.getText()
-                            .toString()
-                            .replaceAll("[^0-9]", "");
+        // Display initial total deduction
+        updateTransferTotal.run();
 
-                    // Treat empty inputs as zero
-                    long amountSen = amountDigits.isEmpty()
-                            ? 0L : Long.parseLong(amountDigits);
+        // Connect transfer account selection buttons
+        View transferFromButton = dialog.findViewById(
+                R.id.btnFinanceTransferFrom);
 
-                    long feeSen = feeDigits.isEmpty()
-                            ? 0L : Long.parseLong(feeDigits);
+        View transferToButton = dialog.findViewById(
+                R.id.btnFinanceTransferTo);
 
-                    // Calculate total deduction safely
-                    long totalSen = Math.addExact(amountSen, feeSen);
+        // Connect selected account names
+        TextView transferFromName = dialog.findViewById(
+                R.id.tvFinanceTransferFrom);
 
-                    // Display formatted total deduction
-                    transferTotal.setText(formatAmount(totalSen));
-
-                } catch (NumberFormatException | ArithmeticException e) {
-
-                    // Handle amounts exceeding supported limits
-                    transferTotal.setText("Invalid amount");
-                }
-            };
-
-            // Monitor transfer amount and fee changes
-            TextWatcher transferWatcher = new TextWatcher() {
-
-                @Override
-                public void beforeTextChanged(
-                        CharSequence s,
-                        int start,
-                        int count,
-                        int after) {
-                }
-
-                @Override
-                public void onTextChanged(
-                        CharSequence s,
-                        int start,
-                        int before,
-                        int count) {
-                }
-
-                @Override
-                public void afterTextChanged(Editable s) {
-
-                    updateTransferTotal.run();
-                }
-            };
-
-            // Apply listener to both amount fields
-            transferAmount.addTextChangedListener(transferWatcher);
-            transferFee.addTextChangedListener(transferWatcher);
-
-            // Display initial total deduction
-            updateTransferTotal.run();
-
-            // Connect transfer account selection buttons
-            View transferFromButton = dialog.findViewById(
-                    R.id.btnFinanceTransferFrom);
-
-            View transferToButton = dialog.findViewById(
-                    R.id.btnFinanceTransferTo);
-
-            // Connect selected account names
-            TextView transferFromName = dialog.findViewById(
-                    R.id.tvFinanceTransferFrom);
-
-            TextView transferToName = dialog.findViewById(
-                    R.id.tvFinanceTransferTo);
+        TextView transferToName = dialog.findViewById(
+                R.id.tvFinanceTransferTo);
 
         // Restore original transfer accounts when editing
         if (isEditMode) {
@@ -3197,678 +3285,2253 @@ public class FinancialManagementActivity extends AppCompatActivity {
                     Color.parseColor("#172B43"));
         }
 
-            // Handle source and destination account selection
-            View.OnClickListener transferAccountListener = v -> {
+        // Handle source and destination account selection
+        View.OnClickListener transferAccountListener = v -> {
 
-                // Require at least two accounts
-                if (existingAccounts.size() < 2) {
+            // Require at least two accounts
+            if (existingAccounts.size() < 2) {
 
-                    Toast.makeText(
-                            this,
-                            "Please add at least two accounts to transfer money.",
-                            Toast.LENGTH_SHORT
-                    ).show();
+                Toast.makeText(
+                        this,
+                        "Please add at least two accounts to transfer money.",
+                        Toast.LENGTH_SHORT
+                ).show();
 
-                    return;
+                return;
+            }
+
+            // Identify which account button was pressed
+            boolean selectingFrom = v == transferFromButton;
+
+            TextView selectedAccount = selectingFrom
+                    ? transferFromName : transferToName;
+
+            TextView otherAccount = selectingFrom
+                    ? transferToName : transferFromName;
+
+            // Retrieve available account identifiers
+            java.util.ArrayList<String> availableKeys =
+                    new java.util.ArrayList<>(
+                            existingAccounts.keySet());
+
+            // Exclude the opposite account only when three or more accounts exist
+            if (existingAccounts.size() >= 3) {
+                availableKeys.remove(otherAccount.getTag());
+            }
+
+            // Prepare account display names
+            String[] accountNames =
+                    new String[availableKeys.size()];
+
+            for (int i = 0; i < availableKeys.size(); i++) {
+
+                String key = availableKeys.get(i);
+
+                if (key.startsWith("BANK_")) {
+
+                    accountNames[i] =
+                            key.substring("BANK_".length());
+
+                } else if (key.startsWith("EWALLET_")) {
+
+                    accountNames[i] =
+                            key.substring("EWALLET_".length());
+
+                } else if (key.equals("CASH")) {
+
+                    accountNames[i] = "Cash";
+
+                } else {
+
+                    accountNames[i] = key;
                 }
+            }
 
-                // Identify which account button was pressed
-                boolean selectingFrom = v == transferFromButton;
+            // Retrieve previously selected account
+            int selectedIndex = availableKeys.indexOf(
+                    selectedAccount.getTag());
 
-                TextView selectedAccount = selectingFrom
-                        ? transferFromName : transferToName;
+            // Display account selection dialog
+            new AlertDialog.Builder(this)
+                    .setTitle(selectingFrom
+                            ? R.string.finance_transfer_from
+                            : R.string.finance_transfer_to)
+                    .setSingleChoiceItems(
+                            accountNames,
+                            selectedIndex,
+                            (selectionDialog, which) -> {
 
-                TextView otherAccount = selectingFrom
-                        ? transferToName : transferFromName;
+                                // Automatically switch accounts when only two accounts exist
+                                if (existingAccounts.size() == 2) {
 
-                // Retrieve available account identifiers
-                java.util.ArrayList<String> availableKeys =
-                        new java.util.ArrayList<>(
-                                existingAccounts.keySet());
+                                    String selectedKey = availableKeys.get(which);
 
-                // Exclude the opposite account only when three or more accounts exist
-                if (existingAccounts.size() >= 3) {
-                    availableKeys.remove(otherAccount.getTag());
-                }
+                                    for (String key : existingAccounts.keySet()) {
 
-                // Prepare account display names
-                String[] accountNames =
-                        new String[availableKeys.size()];
+                                        if (!key.equals(selectedKey)) {
 
-                for (int i = 0; i < availableKeys.size(); i++) {
+                                            // Update the opposite account identifier
+                                            otherAccount.setTag(key);
 
-                    String key = availableKeys.get(i);
+                                            // Display the opposite account name
+                                            otherAccount.setText(
+                                                    getFinanceAccountDisplayName(key));
 
-                    if (key.startsWith("BANK_")) {
+                                            // Apply selected account text color
+                                            otherAccount.setTextColor(
+                                                    android.graphics.Color.parseColor(
+                                                            "#172B45"));
 
-                        accountNames[i] =
-                                key.substring("BANK_".length());
-
-                    } else if (key.startsWith("EWALLET_")) {
-
-                        accountNames[i] =
-                                key.substring("EWALLET_".length());
-
-                    } else if (key.equals("CASH")) {
-
-                        accountNames[i] = "Cash";
-
-                    } else {
-
-                        accountNames[i] = key;
-                    }
-                }
-
-                // Retrieve previously selected account
-                int selectedIndex = availableKeys.indexOf(
-                        selectedAccount.getTag());
-
-                // Display account selection dialog
-                new AlertDialog.Builder(this)
-                        .setTitle(selectingFrom
-                                ? R.string.finance_transfer_from
-                                : R.string.finance_transfer_to)
-                        .setSingleChoiceItems(
-                                accountNames,
-                                selectedIndex,
-                                (selectionDialog, which) -> {
-
-                                    // Automatically switch accounts when only two accounts exist
-                                    if (existingAccounts.size() == 2) {
-
-                                        String selectedKey = availableKeys.get(which);
-
-                                        for (String key : existingAccounts.keySet()) {
-
-                                            if (!key.equals(selectedKey)) {
-
-                                                // Update the opposite account identifier
-                                                otherAccount.setTag(key);
-
-                                                // Display the opposite account name
-                                                otherAccount.setText(
-                                                        getFinanceAccountDisplayName(key));
-
-                                                // Apply selected account text color
-                                                otherAccount.setTextColor(
-                                                        android.graphics.Color.parseColor(
-                                                                "#172B45"));
-
-                                                break;
-                                            }
+                                            break;
                                         }
                                     }
+                                }
 
-                                    // Store selected account identifier
-                                    selectedAccount.setTag(
-                                            availableKeys.get(which));
+                                // Store selected account identifier
+                                selectedAccount.setTag(
+                                        availableKeys.get(which));
 
-                                    // Display selected account name
-                                    selectedAccount.setText(
-                                            accountNames[which]);
+                                // Display selected account name
+                                selectedAccount.setText(
+                                        accountNames[which]);
 
-                                    // Update selected text color
-                                    selectedAccount.setTextColor(
-                                            android.graphics.Color.parseColor(
-                                                    "#172B45"));
+                                // Update selected text color
+                                selectedAccount.setTextColor(
+                                        android.graphics.Color.parseColor(
+                                                "#172B45"));
 
-                                    // Close selection dialog
-                                    selectionDialog.dismiss();
-                                })
-                        .setNegativeButton("Cancel", null)
-                        .show();
-            };
+                                // Close selection dialog
+                                selectionDialog.dismiss();
+                            })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        };
 
-            // Apply account selection listeners
-            transferFromButton.setOnClickListener(
-                    transferAccountListener);
+        // Apply account selection listeners
+        transferFromButton.setOnClickListener(
+                transferAccountListener);
 
-            transferToButton.setOnClickListener(
-                    transferAccountListener);
+        transferToButton.setOnClickListener(
+                transferAccountListener);
 
-            // Connect transfer date and time buttons
-            TextView transferDateButton = dialog.findViewById(
-                    R.id.btnFinanceTransferDate);
+        // Connect transfer date and time buttons
+        TextView transferDateButton = dialog.findViewById(
+                R.id.btnFinanceTransferDate);
 
-            TextView transferTimeButton = dialog.findViewById(
-                    R.id.btnFinanceTransferTime);
+        TextView transferTimeButton = dialog.findViewById(
+                R.id.btnFinanceTransferTime);
 
-            // Retrieve current date and time
-            java.util.Calendar selectedDateTime =
-                    java.util.Calendar.getInstance();
+        // Retrieve current date and time
+        java.util.Calendar selectedDateTime =
+                java.util.Calendar.getInstance();
 
-            // Restore original transaction date and time when editing
-            if (isEditMode) {
-                selectedDateTime.setTimeInMillis(
-                        editingTransaction.timestampMillis);
-            }
+        // Restore original transaction date and time when editing
+        if (isEditMode) {
+            selectedDateTime.setTimeInMillis(
+                    editingTransaction.timestampMillis);
+        }
 
-            // Configure date format
-            java.text.SimpleDateFormat dateFormat =
-                    new java.text.SimpleDateFormat(
-                            "dd MMM yyyy",
-                            java.util.Locale.ENGLISH
+        // Configure date format
+        java.text.SimpleDateFormat dateFormat =
+                new java.text.SimpleDateFormat(
+                        "dd MMM yyyy",
+                        java.util.Locale.ENGLISH
+                );
+
+        // Follow user's device time format
+        java.text.DateFormat timeFormat =
+                android.text.format.DateFormat.getTimeFormat(this);
+
+        // Display current date
+        transferDateButton.setText(
+                dateFormat.format(selectedDateTime.getTime()));
+
+        // Display current time
+        transferTimeButton.setText(
+                timeFormat.format(selectedDateTime.getTime()));
+
+        // Handle transfer date selection
+        transferDateButton.setOnClickListener(v -> {
+
+            android.app.DatePickerDialog datePicker =
+                    new android.app.DatePickerDialog(
+                            this,
+                            (view, year, month, dayOfMonth) -> {
+
+                                // Update selected date
+                                selectedDateTime.set(
+                                        year,
+                                        month,
+                                        dayOfMonth
+                                );
+
+                                // Refresh displayed date
+                                transferDateButton.setText(
+                                        dateFormat.format(
+                                                selectedDateTime.getTime()));
+                            },
+                            selectedDateTime.get(
+                                    java.util.Calendar.YEAR),
+                            selectedDateTime.get(
+                                    java.util.Calendar.MONTH),
+                            selectedDateTime.get(
+                                    java.util.Calendar.DAY_OF_MONTH)
                     );
 
-            // Follow user's device time format
-            java.text.DateFormat timeFormat =
-                    android.text.format.DateFormat.getTimeFormat(this);
+            datePicker.show();
+        });
 
-            // Display current date
-            transferDateButton.setText(
-                    dateFormat.format(selectedDateTime.getTime()));
+        // Handle transfer time selection
+        transferTimeButton.setOnClickListener(v -> {
 
-            // Display current time
-            transferTimeButton.setText(
-                    timeFormat.format(selectedDateTime.getTime()));
+            android.app.TimePickerDialog timePicker =
+                    new android.app.TimePickerDialog(
+                            this,
+                            (view, hourOfDay, minute) -> {
 
-            // Handle transfer date selection
-            transferDateButton.setOnClickListener(v -> {
+                                // Update selected time
+                                selectedDateTime.set(
+                                        java.util.Calendar.HOUR_OF_DAY,
+                                        hourOfDay
+                                );
 
-                android.app.DatePickerDialog datePicker =
-                        new android.app.DatePickerDialog(
-                                this,
-                                (view, year, month, dayOfMonth) -> {
+                                selectedDateTime.set(
+                                        java.util.Calendar.MINUTE,
+                                        minute
+                                );
 
-                                    // Update selected date
-                                    selectedDateTime.set(
-                                            year,
-                                            month,
-                                            dayOfMonth
-                                    );
+                                // Refresh displayed time
+                                transferTimeButton.setText(
+                                        timeFormat.format(
+                                                selectedDateTime.getTime()));
+                            },
+                            selectedDateTime.get(
+                                    java.util.Calendar.HOUR_OF_DAY),
+                            selectedDateTime.get(
+                                    java.util.Calendar.MINUTE),
+                            android.text.format.DateFormat
+                                    .is24HourFormat(this)
+                    );
 
-                                    // Refresh displayed date
-                                    transferDateButton.setText(
-                                            dateFormat.format(
-                                                    selectedDateTime.getTime()));
-                                },
-                                selectedDateTime.get(
-                                        java.util.Calendar.YEAR),
-                                selectedDateTime.get(
-                                        java.util.Calendar.MONTH),
-                                selectedDateTime.get(
-                                        java.util.Calendar.DAY_OF_MONTH)
-                        );
+            timePicker.show();
+        });
 
-                datePicker.show();
-            });
+        // Connect Confirm Transfer button
+        com.google.android.material.button.MaterialButton
+                confirmTransferButton = dialog.findViewById(
+                R.id.btnFinanceConfirmTransfer);
 
-            // Handle transfer time selection
-            transferTimeButton.setOnClickListener(v -> {
+        // Configure Save Changes button when editing
+        if (isEditMode) {
 
-                android.app.TimePickerDialog timePicker =
-                        new android.app.TimePickerDialog(
-                                this,
-                                (view, hourOfDay, minute) -> {
+            confirmTransferButton.setText(
+                    R.string.finance_save_changes);
+        }
 
-                                    // Update selected time
-                                    selectedDateTime.set(
-                                            java.util.Calendar.HOUR_OF_DAY,
-                                            hourOfDay
-                                    );
+        // Validate transfer information
+        Runnable validateTransferForm = () -> {
 
-                                    selectedDateTime.set(
-                                            java.util.Calendar.MINUTE,
-                                            minute
-                                    );
+            // Retrieve selected account identifiers
+            String fromKey = (String) transferFromName.getTag();
+            String toKey = (String) transferToName.getTag();
 
-                                    // Refresh displayed time
-                                    transferTimeButton.setText(
-                                            timeFormat.format(
-                                                    selectedDateTime.getTime()));
-                                },
-                                selectedDateTime.get(
-                                        java.util.Calendar.HOUR_OF_DAY),
-                                selectedDateTime.get(
-                                        java.util.Calendar.MINUTE),
-                                android.text.format.DateFormat
-                                        .is24HourFormat(this)
-                        );
+            // Validate selected accounts
+            boolean accountsValid =
+                    fromKey != null
+                            && toKey != null
+                            && !fromKey.equals(toKey)
+                            && existingAccounts.containsKey(fromKey)
+                            && existingAccounts.containsKey(toKey);
 
-                timePicker.show();
-            });
+            boolean formValid = false;
 
-            // Connect Confirm Transfer button
-            com.google.android.material.button.MaterialButton
-                    confirmTransferButton = dialog.findViewById(
-                    R.id.btnFinanceConfirmTransfer);
+            // Clear previous validation warnings
+            transferAmount.setError(null);
+            transferFee.setError(null);
 
-            // Configure Save Changes button when editing
-            if (isEditMode) {
+            try {
 
-                confirmTransferButton.setText(
-                        R.string.finance_save_changes);
-            }
+                // Retrieve transfer amount in sen
+                String amountDigits = transferAmount.getText()
+                        .toString()
+                        .replaceAll("[^0-9]", "");
 
-            // Validate transfer information
-            Runnable validateTransferForm = () -> {
+                // Retrieve transfer fee in sen
+                String feeDigits = transferFee.getText()
+                        .toString()
+                        .replaceAll("[^0-9]", "");
 
-                // Retrieve selected account identifiers
-                String fromKey = (String) transferFromName.getTag();
-                String toKey = (String) transferToName.getTag();
+                long amountSen = amountDigits.isEmpty()
+                        ? 0L : Long.parseLong(amountDigits);
 
-                // Validate selected accounts
-                boolean accountsValid =
-                        fromKey != null
-                                && toKey != null
-                                && !fromKey.equals(toKey)
-                                && existingAccounts.containsKey(fromKey)
-                                && existingAccounts.containsKey(toKey);
+                long feeSen = feeDigits.isEmpty()
+                        ? 0L : Long.parseLong(feeDigits);
 
-                boolean formValid = false;
+                // Calculate total deduction safely
+                long totalDeductionSen =
+                        Math.addExact(amountSen, feeSen);
 
-                // Clear previous validation warnings
-                transferAmount.setError(null);
-                transferFee.setError(null);
-
-                try {
-
-                    // Retrieve transfer amount in sen
-                    String amountDigits = transferAmount.getText()
-                            .toString()
-                            .replaceAll("[^0-9]", "");
-
-                    // Retrieve transfer fee in sen
-                    String feeDigits = transferFee.getText()
-                            .toString()
-                            .replaceAll("[^0-9]", "");
-
-                    long amountSen = amountDigits.isEmpty()
-                            ? 0L : Long.parseLong(amountDigits);
-
-                    long feeSen = feeDigits.isEmpty()
-                            ? 0L : Long.parseLong(feeDigits);
-
-                    // Calculate total deduction safely
-                    long totalDeductionSen =
-                            Math.addExact(amountSen, feeSen);
-
-                    // Retrieve source account balance
-                    Long availableBalance = fromKey == null
-                            ? null : existingAccounts.get(fromKey);
+                // Retrieve source account balance
+                Long availableBalance = fromKey == null
+                        ? null : existingAccounts.get(fromKey);
 
 // Check sufficient balance for new transfers
-                    boolean insufficientBalance =
-                            !isEditMode
-                                    && availableBalance != null
-                                    && amountSen > 0
-                                    && totalDeductionSen > availableBalance;
+                boolean insufficientBalance =
+                        !isEditMode
+                                && availableBalance != null
+                                && amountSen > 0
+                                && totalDeductionSen > availableBalance;
 
 // Validate resulting balances when editing
-                    if (isEditMode
-                            && accountsValid
-                            && amountSen > 0
-                            && feeSen >= 0) {
+                if (isEditMode
+                        && accountsValid
+                        && amountSen > 0
+                        && feeSen >= 0) {
 
-                        // Create temporary account balances
-                        java.util.Map<String, Long> temporaryBalances =
-                                new java.util.LinkedHashMap<>(existingAccounts);
-
-                        try {
-
-                            // Reverse the original transfer
-                            applyFinanceTransactionImpact(
-                                    temporaryBalances,
-                                    editingTransaction,
-                                    true);
-
-                            // Deduct updated amount and fee from source
-                            adjustFinanceAccountBalance(
-                                    temporaryBalances,
-                                    fromKey,
-                                    Math.negateExact(totalDeductionSen));
-
-                            // Add updated amount to destination
-                            adjustFinanceAccountBalance(
-                                    temporaryBalances,
-                                    toKey,
-                                    amountSen);
-
-                            // Reject any negative resulting account balance
-                            for (long balance : temporaryBalances.values()) {
-
-                                if (balance < 0) {
-
-                                    insufficientBalance = true;
-                                    break;
-                                }
-                            }
-
-                        } catch (ArithmeticException |
-                                 IllegalArgumentException e) {
-
-                            insufficientBalance = true;
-                        }
-                    }
-
-                    // Display insufficient balance warning
-                    if (insufficientBalance) {
-
-                        transferAmount.setError(
-                                getString(R.string.finance_insufficient_funds));
-                    }
-
-                    // Check all transfer requirements
-                    formValid = accountsValid
-                            && amountSen > 0
-                            && feeSen >= 0
-                            && availableBalance != null
-                            && !insufficientBalance;
-
-                } catch (NumberFormatException | ArithmeticException e) {
-
-                    transferAmount.setError("Invalid amount");
-                }
-
-                // Enable or disable Confirm Transfer button
-                confirmTransferButton.setEnabled(formValid);
-
-                // Update button appearance
-                confirmTransferButton.setAlpha(
-                        formValid ? 1.0f : 0.5f);
-            };
-
-            // Monitor transfer form changes
-            TextWatcher transferValidationWatcher = new TextWatcher() {
-
-                @Override
-                public void beforeTextChanged(
-                        CharSequence s,
-                        int start,
-                        int count,
-                        int after) {
-                }
-
-                @Override
-                public void onTextChanged(
-                        CharSequence s,
-                        int start,
-                        int before,
-                        int count) {
-                }
-
-                @Override
-                public void afterTextChanged(Editable s) {
-
-                    validateTransferForm.run();
-                }
-            };
-
-            // Monitor amount and fee changes
-            transferAmount.addTextChangedListener(
-                    transferValidationWatcher);
-
-            transferFee.addTextChangedListener(
-                    transferValidationWatcher);
-
-            // Monitor account selection changes
-            transferFromName.addTextChangedListener(
-                    transferValidationWatcher);
-
-            transferToName.addTextChangedListener(
-                    transferValidationWatcher);
-
-            // Apply initial validation
-            validateTransferForm.run();
-
-            // Connect optional transfer notes
-            EditText transferNotes = dialog.findViewById(
-                    R.id.etFinanceTransferNotes);
-
-            // Restore original transfer notes when editing
-            if (isEditMode) {
-
-                transferNotes.setText(editingTransaction.notes);
-            }
-
-            // Handle Confirm Transfer button
-            confirmTransferButton.setOnClickListener(v -> {
-
-                // Prevent repeated submissions
-                if (!dialog.isShowing() || !v.isEnabled()) {
-                    return;
-                }
-
-                // Revalidate transfer information
-                validateTransferForm.run();
-
-                if (!v.isEnabled()) {
-                    return;
-                }
-
-                // Retrieve selected account identifiers
-                String fromKey = (String) transferFromName.getTag();
-                String toKey = (String) transferToName.getTag();
-
-                // Prevent invalid account selections
-                if (fromKey == null
-                        || toKey == null
-                        || fromKey.equals(toKey)) {
-                    return;
-                }
-
-                // Retrieve current account balances
-                Long fromBalance = existingAccounts.get(fromKey);
-                Long toBalance = existingAccounts.get(toKey);
-
-                if (fromBalance == null || toBalance == null) {
-
-                    Toast.makeText(
-                            this,
-                            "Please select valid accounts.",
-                            Toast.LENGTH_SHORT
-                    ).show();
-
-                    return;
-                }
-
-                // Handle editing separately from new transfers
-                if (isEditMode) {
+                    // Create temporary account balances
+                    java.util.Map<String, Long> temporaryBalances =
+                            new java.util.LinkedHashMap<>(existingAccounts);
 
                     try {
 
-                        // Retrieve updated transfer amount
-                        String amountDigits = transferAmount.getText()
-                                .toString()
-                                .replaceAll("[^0-9]", "");
-
-                        // Retrieve updated transfer fee
-                        String feeDigits = transferFee.getText()
-                                .toString()
-                                .replaceAll("[^0-9]", "");
-
-                        // Convert input into sen
-                        long amountSen = amountDigits.isEmpty()
-                                ? 0L : Long.parseLong(amountDigits);
-
-                        long feeSen = feeDigits.isEmpty()
-                                ? 0L : Long.parseLong(feeDigits);
-
-                        // Create updated transfer record
-                        FinanceTransaction updatedTransaction =
-                                new FinanceTransaction(
-                                        TransactionType.TRANSFER,
-                                        fromKey,
-                                        feeSen > 0
-                                                ? getString(R.string.finance_transfer_fee_category)
-                                                : "Transfer",
-                                        amountSen,
-                                        selectedDateTime.getTimeInMillis(),
-                                        transferNotes.getText()
-                                                .toString().trim(),
-                                        toKey,
-                                        feeSen
-                                );
-
-                        // Safely replace original transfer
-                        boolean updated = replaceFinanceTransaction(
+                        // Reverse the original transfer
+                        applyFinanceTransactionImpact(
+                                temporaryBalances,
                                 editingTransaction,
-                                updatedTransaction);
+                                true);
 
-                        // Reject unsuccessful modifications
-                        if (!updated) {
+                        // Deduct updated amount and fee from source
+                        adjustFinanceAccountBalance(
+                                temporaryBalances,
+                                fromKey,
+                                Math.negateExact(totalDeductionSen));
 
-                            Toast.makeText(
-                                    this,
-                                    "Unable to update transfer. Please check the amount and account balances.",
-                                    Toast.LENGTH_LONG
-                            ).show();
+                        // Add updated amount to destination
+                        adjustFinanceAccountBalance(
+                                temporaryBalances,
+                                toKey,
+                                amountSen);
 
-                            return;
+                        // Reject any negative resulting account balance
+                        for (long balance : temporaryBalances.values()) {
+
+                            if (balance < 0) {
+
+                                insufficientBalance = true;
+                                break;
+                            }
                         }
 
-                        // Prevent duplicate submission
-                        v.setEnabled(false);
+                    } catch (ArithmeticException |
+                             IllegalArgumentException e) {
 
-                        // Refresh dashboard and transaction history
-                        updateBalanceVisibility();
-
-                        // Close editing form
-                        dialog.dismiss();
-
-                        // Display successful update confirmation
-                        Toast.makeText(
-                                this,
-                                "Transfer updated successfully.",
-                                Toast.LENGTH_SHORT
-                        ).show();
-
-                    } catch (NumberFormatException |
-                             ArithmeticException e) {
-
-                        transferAmount.setError(
-                                "Please check the transfer amount and fee.");
+                        insufficientBalance = true;
                     }
-
-                    // Prevent execution of new transfer logic
-                    return;
                 }
 
-                // Prepare updated financial balances
-                final long newFromBalance;
-                final long newToBalance;
-                final long newTotalAssets;
-                final long newExpenses;
+                // Display insufficient balance warning
+                if (insufficientBalance) {
 
-                final FinanceTransaction transaction;
+                    transferAmount.setError(
+                            getString(R.string.finance_insufficient_funds));
+                }
+
+                // Check all transfer requirements
+                formValid = accountsValid
+                        && amountSen > 0
+                        && feeSen >= 0
+                        && availableBalance != null
+                        && !insufficientBalance;
+
+            } catch (NumberFormatException | ArithmeticException e) {
+
+                transferAmount.setError("Invalid amount");
+            }
+
+            // Enable or disable Confirm Transfer button
+            confirmTransferButton.setEnabled(formValid);
+
+            // Update button appearance
+            confirmTransferButton.setAlpha(
+                    formValid ? 1.0f : 0.5f);
+        };
+
+        // Monitor transfer form changes
+        TextWatcher transferValidationWatcher = new TextWatcher() {
+
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s,
+                    int start,
+                    int count,
+                    int after) {
+            }
+
+            @Override
+            public void onTextChanged(
+                    CharSequence s,
+                    int start,
+                    int before,
+                    int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+
+                validateTransferForm.run();
+            }
+        };
+
+        // Monitor amount and fee changes
+        transferAmount.addTextChangedListener(
+                transferValidationWatcher);
+
+        transferFee.addTextChangedListener(
+                transferValidationWatcher);
+
+        // Monitor account selection changes
+        transferFromName.addTextChangedListener(
+                transferValidationWatcher);
+
+        transferToName.addTextChangedListener(
+                transferValidationWatcher);
+
+        // Apply initial validation
+        validateTransferForm.run();
+
+        // Connect optional transfer notes
+        EditText transferNotes = dialog.findViewById(
+                R.id.etFinanceTransferNotes);
+
+        // Restore original transfer notes when editing
+        if (isEditMode) {
+
+            transferNotes.setText(editingTransaction.notes);
+        }
+
+        // Handle Confirm Transfer button
+        confirmTransferButton.setOnClickListener(v -> {
+
+            // Prevent repeated submissions
+            if (!dialog.isShowing() || !v.isEnabled()) {
+                return;
+            }
+
+            // Revalidate transfer information
+            validateTransferForm.run();
+
+            if (!v.isEnabled()) {
+                return;
+            }
+
+            // Retrieve selected account identifiers
+            String fromKey = (String) transferFromName.getTag();
+            String toKey = (String) transferToName.getTag();
+
+            // Prevent invalid account selections
+            if (fromKey == null
+                    || toKey == null
+                    || fromKey.equals(toKey)) {
+                return;
+            }
+
+            // Retrieve current account balances
+            Long fromBalance = existingAccounts.get(fromKey);
+            Long toBalance = existingAccounts.get(toKey);
+
+            if (fromBalance == null || toBalance == null) {
+
+                Toast.makeText(
+                        this,
+                        "Please select valid accounts.",
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                return;
+            }
+
+            // Handle editing separately from new transfers
+            if (isEditMode) {
 
                 try {
 
-                    // Retrieve transfer amount in sen
+                    // Retrieve updated transfer amount
                     String amountDigits = transferAmount.getText()
                             .toString()
                             .replaceAll("[^0-9]", "");
 
-                    // Retrieve optional transfer fee in sen
+                    // Retrieve updated transfer fee
                     String feeDigits = transferFee.getText()
                             .toString()
                             .replaceAll("[^0-9]", "");
 
+                    // Convert input into sen
                     long amountSen = amountDigits.isEmpty()
                             ? 0L : Long.parseLong(amountDigits);
 
                     long feeSen = feeDigits.isEmpty()
                             ? 0L : Long.parseLong(feeDigits);
 
-                    // Reject invalid amounts
-                    if (amountSen <= 0 || feeSen < 0) {
+                    // Create updated transfer record
+                    FinanceTransaction updatedTransaction =
+                            new FinanceTransaction(
+                                    TransactionType.TRANSFER,
+                                    fromKey,
+                                    feeSen > 0
+                                            ? getString(R.string.finance_transfer_fee_category)
+                                            : "Transfer",
+                                    amountSen,
+                                    selectedDateTime.getTimeInMillis(),
+                                    transferNotes.getText()
+                                            .toString().trim(),
+                                    toKey,
+                                    feeSen
+                            );
+
+                    // Safely replace original transfer
+                    boolean updated = replaceFinanceTransaction(
+                            editingTransaction,
+                            updatedTransaction);
+
+                    // Reject unsuccessful modifications
+                    if (!updated) {
+
+                        Toast.makeText(
+                                this,
+                                "Unable to update transfer. Please check the amount and account balances.",
+                                Toast.LENGTH_LONG
+                        ).show();
+
                         return;
                     }
 
-                    // Calculate total deduction
-                    long totalDeductionSen =
-                            Math.addExact(amountSen, feeSen);
+                    // Prevent duplicate submission
+                    v.setEnabled(false);
 
-                    // Recheck sufficient balance
-                    if (totalDeductionSen > fromBalance) {
+                    // Refresh dashboard and transaction history
+                    updateBalanceVisibility();
 
-                        transferAmount.setError(
-                                getString(R.string.finance_insufficient_funds));
+                    // Close editing form
+                    dialog.dismiss();
 
-                        return;
-                    }
-
-                    // Deduct transfer amount and fee from source account
-                    newFromBalance = Math.subtractExact(
-                            fromBalance, totalDeductionSen);
-
-                    // Add transfer amount to destination account
-                    newToBalance = Math.addExact(
-                            toBalance, amountSen);
-
-                    // Deduct only the transfer fee from total assets
-                    newTotalAssets = Math.subtractExact(
-                            totalBalanceSen, feeSen);
-
-                    // Record transfer fee as an expense
-                    newExpenses = Math.addExact(
-                            expensesSen, feeSen);
-
-                    // Create a single transfer transaction record
-                    transaction = new FinanceTransaction(
-                            TransactionType.TRANSFER,
-                            fromKey,
-                            feeSen > 0
-                                    ? getString(R.string.finance_transfer_fee_category)
-                                    : "Transfer",
-                            amountSen,
-                            selectedDateTime.getTimeInMillis(),
-                            transferNotes.getText().toString().trim(),
-                            toKey,
-                            feeSen
-                    );
+                    // Display successful update confirmation
+                    Toast.makeText(
+                            this,
+                            "Transfer updated successfully.",
+                            Toast.LENGTH_SHORT
+                    ).show();
 
                 } catch (NumberFormatException |
                          ArithmeticException e) {
 
                     transferAmount.setError(
                             "Please check the transfer amount and fee.");
+                }
+
+                // Prevent execution of new transfer logic
+                return;
+            }
+
+            // Prepare updated financial balances
+            final long newFromBalance;
+            final long newToBalance;
+            final long newTotalAssets;
+            final long newExpenses;
+
+            final FinanceTransaction transaction;
+
+            try {
+
+                // Retrieve transfer amount in sen
+                String amountDigits = transferAmount.getText()
+                        .toString()
+                        .replaceAll("[^0-9]", "");
+
+                // Retrieve optional transfer fee in sen
+                String feeDigits = transferFee.getText()
+                        .toString()
+                        .replaceAll("[^0-9]", "");
+
+                long amountSen = amountDigits.isEmpty()
+                        ? 0L : Long.parseLong(amountDigits);
+
+                long feeSen = feeDigits.isEmpty()
+                        ? 0L : Long.parseLong(feeDigits);
+
+                // Reject invalid amounts
+                if (amountSen <= 0 || feeSen < 0) {
+                    return;
+                }
+
+                // Calculate total deduction
+                long totalDeductionSen =
+                        Math.addExact(amountSen, feeSen);
+
+                // Recheck sufficient balance
+                if (totalDeductionSen > fromBalance) {
+
+                    transferAmount.setError(
+                            getString(R.string.finance_insufficient_funds));
 
                     return;
                 }
 
-                // Prevent duplicate submission
-                v.setEnabled(false);
+                // Deduct transfer amount and fee from source account
+                newFromBalance = Math.subtractExact(
+                        fromBalance, totalDeductionSen);
 
-                // Update both account balances
-                existingAccounts.put(fromKey, newFromBalance);
-                existingAccounts.put(toKey, newToBalance);
+                // Add transfer amount to destination account
+                newToBalance = Math.addExact(
+                        toBalance, amountSen);
 
-                // Update total assets and expenses
-                totalBalanceSen = newTotalAssets;
-                expensesSen = newExpenses;
+                // Deduct only the transfer fee from total assets
+                newTotalAssets = Math.subtractExact(
+                        totalBalanceSen, feeSen);
 
-                // Store one transfer record in transaction history
-                transactionHistory.add(transaction);
+                // Record transfer fee as an expense
+                newExpenses = Math.addExact(
+                        expensesSen, feeSen);
 
-                // Preserve updated financial totals
-                saveFinanceSession();
+                // Create a single transfer transaction record
+                transaction = new FinanceTransaction(
+                        TransactionType.TRANSFER,
+                        fromKey,
+                        feeSen > 0
+                                ? getString(R.string.finance_transfer_fee_category)
+                                : "Transfer",
+                        amountSen,
+                        selectedDateTime.getTimeInMillis(),
+                        transferNotes.getText().toString().trim(),
+                        toKey,
+                        feeSen
+                );
 
-                // Refresh dashboard, accounts and transaction history
-                updateBalanceVisibility();
+            } catch (NumberFormatException |
+                     ArithmeticException e) {
 
-                // Close transfer bottom sheet
-                dialog.dismiss();
+                transferAmount.setError(
+                        "Please check the transfer amount and fee.");
 
-                // Display successful transfer confirmation
-                Toast.makeText(
-                        this,
-                        "Transfer recorded successfully.",
-                        Toast.LENGTH_SHORT
-                ).show();
-            });
+                return;
+            }
 
-            // Expand bottom sheet
-            dialog.getBehavior().setState(
-                    com.google.android.material.bottomsheet
-                            .BottomSheetBehavior.STATE_EXPANDED);
+            // Prevent duplicate submission
+            v.setEnabled(false);
 
-            // Display bottom sheet
-            dialog.show();
+            // Update both account balances
+            existingAccounts.put(fromKey, newFromBalance);
+            existingAccounts.put(toKey, newToBalance);
+
+            // Update total assets and expenses
+            totalBalanceSen = newTotalAssets;
+            expensesSen = newExpenses;
+
+            // Store one transfer record in transaction history
+            transactionHistory.add(transaction);
+
+            // Preserve updated financial totals
+            saveFinanceSession();
+
+            // Refresh dashboard, accounts and transaction history
+            updateBalanceVisibility();
+
+            // Close transfer bottom sheet
+            dialog.dismiss();
+
+            // Display successful transfer confirmation
+            Toast.makeText(
+                    this,
+                    "Transfer recorded successfully.",
+                    Toast.LENGTH_SHORT
+            ).show();
+        });
+
+        // Expand bottom sheet
+        dialog.getBehavior().setState(
+                com.google.android.material.bottomsheet
+                        .BottomSheetBehavior.STATE_EXPANDED);
+
+        // Display bottom sheet
+        dialog.show();
+    }
+
+    // Access the shared budget repository
+    private final BudgetRepository budgetRepository =
+            BudgetRepository.getInstance();
+
+    // Display the Create Budget dialog
+    private void showCreateBudgetDialog() {
+
+        android.app.Dialog dialog =
+                new android.app.Dialog(this);
+
+        dialog.setContentView(
+                R.layout.dialog_finance_create_budget
+        );
+
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(false);
+
+        // Initialize budget period card references
+        View dailyCard = dialog.findViewById(R.id.cardFinanceBudgetDaily);
+        View weeklyCard = dialog.findViewById(R.id.cardFinanceBudgetWeekly);
+        View monthlyCard = dialog.findViewById(R.id.cardFinanceBudgetMonthly);
+        View customCard = dialog.findViewById(R.id.cardFinanceBudgetCustom);
+
+        // Manage mutually exclusive budget period selection
+        View[] budgetPeriodCards = {
+                dailyCard,
+                weeklyCard,
+                monthlyCard,
+                customCard
+        };
+
+        // Initialize budget date controls
+        androidx.appcompat.widget.AppCompatButton budgetStartDateButton =
+                dialog.findViewById(
+                        R.id.btnFinanceBudgetStartDate);
+
+        androidx.appcompat.widget.AppCompatButton budgetEndDateButton =
+                dialog.findViewById(
+                        R.id.btnFinanceBudgetEndDate);
+
+        TextView budgetDateSummary =
+                dialog.findViewById(
+                        R.id.tvFinanceBudgetDateSummary);
+
+        // Retrieve today's date
+        final java.util.Calendar budgetToday =
+                normalizeBudgetDate(
+                        java.util.Calendar.getInstance());
+
+        // Store selected budget start date
+        final java.util.Calendar selectedBudgetStartDate =
+                (java.util.Calendar) budgetToday.clone();
+
+        // Store selected budget end date
+        final java.util.Calendar selectedBudgetEndDate =
+                calculateBudgetEndDate(
+                        selectedBudgetStartDate,
+                        30);
+
+        // Store custom budget end date separately
+        final java.util.Calendar[] customBudgetEndDate = {null};
+
+        // Display initial start date
+        budgetStartDateButton.setText(
+                formatBudgetDate(selectedBudgetStartDate));
+
+        // Display initial end date selection prompt
+        budgetEndDateButton.setText("Select end date");
+
+        // Display initial monthly budget date summary
+        budgetDateSummary.setText(
+                formatBudgetDateRange(
+                        selectedBudgetStartDate,
+                        selectedBudgetEndDate));
+
+        budgetDateSummary.setVisibility(View.VISIBLE);
+
+        // Locate scheduled budget indicator controls
+        View scheduledBudgetIndicator =
+                dialog.findViewById(R.id.financeScheduledBudgetIndicator);
+
+        android.widget.TextView scheduledBudgetDescription =
+                dialog.findViewById(R.id.tvFinanceScheduledBudgetDescription);
+
+        // Locate budget renewal controls
+        View budgetDialogRoot = dailyCard.getRootView();
+
+        androidx.appcompat.widget.SwitchCompat recurringBudgetSwitch =
+                budgetDialogRoot.findViewById(
+                        R.id.switchFinanceBudgetRecurring);
+
+        TextView recurringBudgetDescription =
+                budgetDialogRoot.findViewById(
+                        R.id.tvFinanceBudgetRenewalDescription);
+
+        // Update the renewal description
+        java.util.function.Consumer<Boolean> updateRenewalDescription =
+                isRecurring -> {
+
+                    if (isRecurring) {
+
+                        recurringBudgetDescription.setText(
+                                "This budget will automatically renew at the end of each period.");
+
+                    } else {
+
+                        recurringBudgetDescription.setText(
+                                "This budget ends after the selected period.");
+                    }
+                };
+
+        // Display the initial renewal description
+        updateRenewalDescription.accept(
+                recurringBudgetSwitch.isChecked());
+
+        // Update the description when the switch changes
+        recurringBudgetSwitch.setOnCheckedChangeListener(
+                (buttonView, isChecked) ->
+                        updateRenewalDescription.accept(isChecked));
+
+        // Preserve the selected non-daily start date
+        final java.util.Calendar preferredBudgetStartDate =
+                (java.util.Calendar) selectedBudgetStartDate.clone();
+
+        // Initialize budget date validation error
+        TextView budgetDateError = dialog.findViewById(
+                R.id.tvFinanceBudgetDateError);
+
+        // Validate the currently selected budget dates
+        java.util.function.BooleanSupplier validateBudgetDates = () -> {
+
+            // Custom budgets require a manually selected end date
+            java.util.Calendar endDateToValidate =
+                    customCard.isSelected()
+                            ? customBudgetEndDate[0]
+                            : selectedBudgetEndDate;
+
+            // Retrieve validation result
+            String errorMessage = getBudgetDateError(
+                    selectedBudgetStartDate,
+                    endDateToValidate);
+
+            // Display validation error
+            if (errorMessage != null) {
+
+                budgetDateError.setText(errorMessage);
+                budgetDateError.setVisibility(View.VISIBLE);
+
+                return false;
+            }
+
+            // Clear previous validation error
+            budgetDateError.setText("");
+            budgetDateError.setVisibility(View.GONE);
+
+            return true;
+        };
+
+        // Detect and display scheduled budget status
+        Runnable updateScheduledBudgetIndicator = () -> {
+
+            // Retrieve the current date
+            java.util.Calendar today =
+                    normalizeBudgetDate(
+                            java.util.Calendar.getInstance());
+
+            // Daily budgets cannot be scheduled
+            boolean isScheduled =
+                    !dailyCard.isSelected()
+                            && selectedBudgetStartDate.after(today);
+
+            // Hide the indicator for incomplete custom budgets
+            if (customCard.isSelected()
+                    && customBudgetEndDate[0] == null) {
+
+                isScheduled = false;
+            }
+
+            // Hide the indicator for invalid budget dates
+            if (isScheduled && getBudgetDateError(
+                    selectedBudgetStartDate,
+                    selectedBudgetEndDate) != null) {
+
+                isScheduled = false;
+            }
+
+            // Update scheduled budget indicator
+            if (isScheduled) {
+
+                scheduledBudgetDescription.setText(
+                        "This budget will become active on "
+                                + formatBudgetDate(selectedBudgetStartDate)
+                                + ".");
+
+                scheduledBudgetIndicator.setVisibility(View.VISIBLE);
+
+            } else {
+
+                scheduledBudgetDescription.setText("");
+                scheduledBudgetIndicator.setVisibility(View.GONE);
+            }
+        };
+
+        // Refresh budget dates according to the selected period
+        Runnable refreshBudgetDates = () -> {
+
+            // Reset scheduled budget indicator before recalculation
+            scheduledBudgetIndicator.setVisibility(View.GONE);
+            scheduledBudgetDescription.setText("");
+
+            // Clear previous date validation errors
+            budgetDateError.setText("");
+            budgetDateError.setVisibility(View.GONE);
+
+            boolean isDaily = dailyCard.isSelected();
+            boolean isWeekly = weeklyCard.isSelected();
+            boolean isMonthly = monthlyCard.isSelected();
+            boolean isCustom = customCard.isSelected();
+
+            // Daily budget always starts today
+            if (isDaily) {
+
+                selectedBudgetStartDate.setTimeInMillis(
+                        normalizeBudgetDate(
+                                java.util.Calendar.getInstance())
+                                .getTimeInMillis());
+
+                selectedBudgetEndDate.setTimeInMillis(
+                        selectedBudgetStartDate.getTimeInMillis());
+
+                budgetDateSummary.setVisibility(View.GONE);
+
+                return;
+            }
+
+            // Restore the user's preferred start date
+            selectedBudgetStartDate.setTimeInMillis(
+                    preferredBudgetStartDate.getTimeInMillis());
+
+            // Display selected start date
+            budgetStartDateButton.setText(
+                    formatBudgetDate(selectedBudgetStartDate));
+
+            // Weekly budget: 7 days
+            if (isWeekly) {
+
+                selectedBudgetEndDate.setTimeInMillis(
+                        calculateBudgetEndDate(
+                                selectedBudgetStartDate,
+                                7
+                        ).getTimeInMillis());
+            }
+
+            // Monthly budget: 30 days
+            if (isMonthly) {
+
+                selectedBudgetEndDate.setTimeInMillis(
+                        calculateBudgetEndDate(
+                                selectedBudgetStartDate,
+                                30
+                        ).getTimeInMillis());
+            }
+
+            // Custom budget: user-defined end date
+            if (isCustom) {
+
+                // Remove an invalid custom end date
+                if (customBudgetEndDate[0] != null
+                        && customBudgetEndDate[0].before(
+                        selectedBudgetStartDate)) {
+
+                    customBudgetEndDate[0] = null;
+                }
+
+                // Wait for the user to select an end date
+                if (customBudgetEndDate[0] == null) {
+
+                    budgetEndDateButton.setText("Select end date");
+
+                    budgetDateSummary.setText("");
+                    budgetDateSummary.setVisibility(View.GONE);
+
+                    return;
+                }
+
+                // Restore the selected custom end date
+                selectedBudgetEndDate.setTimeInMillis(
+                        customBudgetEndDate[0].getTimeInMillis());
+
+                budgetEndDateButton.setText(
+                        formatBudgetDate(selectedBudgetEndDate));
+            }
+
+            // Display smart date range summary
+            budgetDateSummary.setText(
+                    formatBudgetDateRange(
+                            selectedBudgetStartDate,
+                            selectedBudgetEndDate));
+
+            budgetDateSummary.setVisibility(View.VISIBLE);
+
+            // Validate the completed budget date range
+            validateBudgetDates.getAsBoolean();
+
+            // Refresh scheduled budget status
+            updateScheduledBudgetIndicator.run();
+        };
+
+        // Handle budget period selection
+        java.util.function.Consumer<View> selectBudgetPeriod =
+                selectedCard -> {
+
+                    // Update selected card and checkmark
+                    for (View card : budgetPeriodCards) {
+
+                        card.setSelected(card == selectedCard);
+                    }
+
+                    boolean isDaily = selectedCard == dailyCard;
+                    boolean isCustom = selectedCard == customCard;
+
+                    // Locate budget date and renewal sections
+                    View dateSelection = dialog.findViewById(
+                            R.id.financeBudgetDateSelection);
+
+                    View renewalSettings = dialog.findViewById(
+                            R.id.financeBudgetRenewalSettings);
+
+                    View endDateLabel = dialog.findViewById(
+                            R.id.tvFinanceBudgetEndDateLabel);
+
+                    // Hide date selection for Daily
+                    dateSelection.setVisibility(
+                            isDaily ? View.GONE : View.VISIBLE);
+
+                    // Only Custom allows manual end date selection
+                    endDateLabel.setVisibility(
+                            isCustom ? View.VISIBLE : View.GONE);
+
+                    budgetEndDateButton.setVisibility(
+                            isCustom ? View.VISIBLE : View.GONE);
+
+                    // Only Weekly and Monthly allow optional renewal
+                    renewalSettings.setVisibility(
+                            isDaily || isCustom ? View.GONE : View.VISIBLE);
+
+                    // Recalculate dates and refresh summary
+                    refreshBudgetDates.run();
+                };
+
+        // Handle budget period card selection
+        for (View card : budgetPeriodCards) {
+            card.setOnClickListener(v -> selectBudgetPeriod.accept(v));
         }
 
-        // Update financial amount visibility
-        private void updateBalanceVisibility() {
+        // Initialize Monthly as the default budget period
+        selectBudgetPeriod.accept(monthlyCard);
+
+        // Validate budget dates before saving
+        java.util.function.BooleanSupplier validateBudgetDatesBeforeSave = () -> {
+
+            // Recalculate dates using the latest system date
+            refreshBudgetDates.run();
+
+            // Validate the selected date range
+            boolean isValid = validateBudgetDates.getAsBoolean();
+
+            // Scroll to the date error when validation fails
+            if (!isValid) {
+
+                android.widget.ScrollView budgetFormScrollView =
+                        dialog.findViewById(
+                                R.id.financeCreateBudgetScrollView);
+
+                budgetFormScrollView.post(() -> {
+
+                    android.graphics.Rect errorRect =
+                            new android.graphics.Rect();
+
+                    budgetDateError.getDrawingRect(errorRect);
+
+                    budgetFormScrollView.offsetDescendantRectToMyCoords(
+                            budgetDateError,
+                            errorRect);
+
+                    budgetFormScrollView.smoothScrollBy(
+                            0,
+                            errorRect.top
+                                    - budgetFormScrollView.getScrollY());
+                });
+            }
+
+            return isValid;
+        };
+
+        // Open budget start date picker
+        budgetStartDateButton.setOnClickListener(v -> {
+
+            // Daily budgets always start today
+            if (dailyCard.isSelected()) {
+                return;
+            }
+
+            // Retrieve the currently selected start date
+            int selectedYear = preferredBudgetStartDate.get(
+                    java.util.Calendar.YEAR);
+
+            int selectedMonth = preferredBudgetStartDate.get(
+                    java.util.Calendar.MONTH);
+
+            int selectedDay = preferredBudgetStartDate.get(
+                    java.util.Calendar.DAY_OF_MONTH);
+
+            // Create start date picker
+            android.app.DatePickerDialog startDatePicker =
+                    new android.app.DatePickerDialog(
+                            FinancialManagementActivity.this,
+                            (datePicker, year, month, dayOfMonth) -> {
+
+                                // Create selected date
+                                java.util.Calendar newStartDate =
+                                        java.util.Calendar.getInstance();
+
+                                newStartDate.clear();
+
+                                newStartDate.set(
+                                        year,
+                                        month,
+                                        dayOfMonth);
+
+                                // Store normalized start date
+                                preferredBudgetStartDate.setTimeInMillis(
+                                        normalizeBudgetDate(newStartDate)
+                                                .getTimeInMillis());
+
+                                // Recalculate budget dates
+                                refreshBudgetDates.run();
+
+                            },
+                            selectedYear,
+                            selectedMonth,
+                            selectedDay
+                    );
+
+            // Prevent accidental outside-touch cancellation
+            startDatePicker.setCanceledOnTouchOutside(false);
+
+            // Display date picker
+            startDatePicker.show();
+        });
+
+        // Open custom budget end date picker
+        budgetEndDateButton.setOnClickListener(v -> {
+
+            // Only Custom budgets allow manual end date selection
+            if (!customCard.isSelected()) {
+                return;
+            }
+
+            // Determine the initial date displayed in the picker
+            java.util.Calendar initialEndDate;
+
+            if (customBudgetEndDate[0] != null
+                    && !customBudgetEndDate[0].before(
+                    selectedBudgetStartDate)) {
+
+                // Restore previously selected end date
+                initialEndDate =
+                        (java.util.Calendar) customBudgetEndDate[0].clone();
+
+            } else {
+
+                // Default to the selected start date
+                initialEndDate =
+                        (java.util.Calendar) selectedBudgetStartDate.clone();
+            }
+
+            // Retrieve initial end date information
+            int selectedYear = initialEndDate.get(
+                    java.util.Calendar.YEAR);
+
+            int selectedMonth = initialEndDate.get(
+                    java.util.Calendar.MONTH);
+
+            int selectedDay = initialEndDate.get(
+                    java.util.Calendar.DAY_OF_MONTH);
+
+            // Create custom end date picker
+            android.app.DatePickerDialog endDatePicker =
+                    new android.app.DatePickerDialog(
+                            FinancialManagementActivity.this,
+                            (datePicker, year, month, dayOfMonth) -> {
+
+                                // Create selected end date
+                                java.util.Calendar newEndDate =
+                                        java.util.Calendar.getInstance();
+
+                                newEndDate.clear();
+
+                                newEndDate.set(
+                                        year,
+                                        month,
+                                        dayOfMonth);
+
+                                // Normalize selected end date
+                                newEndDate = normalizeBudgetDate(
+                                        newEndDate);
+
+                                // Prevent invalid date ranges
+                                if (newEndDate.before(
+                                        selectedBudgetStartDate)) {
+
+                                    android.widget.Toast.makeText(
+                                            FinancialManagementActivity.this,
+                                            "End date cannot be earlier than start date.",
+                                            android.widget.Toast.LENGTH_SHORT
+                                    ).show();
+
+                                    return;
+                                }
+
+                                // Store custom end date
+                                customBudgetEndDate[0] = newEndDate;
+
+                                // Refresh date buttons and summary
+                                refreshBudgetDates.run();
+
+                            },
+                            selectedYear,
+                            selectedMonth,
+                            selectedDay
+                    );
+
+            // Prevent selection before the start date
+            endDatePicker.getDatePicker().setMinDate(
+                    selectedBudgetStartDate.getTimeInMillis());
+
+            // Prevent accidental outside-touch cancellation
+            endDatePicker.setCanceledOnTouchOutside(false);
+
+            // Display end date picker
+            endDatePicker.show();
+        });
+
+        // Initialize overall budget controls
+        androidx.appcompat.widget.SwitchCompat overallBudgetSwitch =
+                dialog.findViewById(
+                        R.id.switchFinanceEnableOverallBudget);
+
+        View overallBudgetInputContainer =
+                dialog.findViewById(
+                        R.id.financeOverallBudgetInputContainer);
+
+        android.widget.EditText overallBudgetAmountInput =
+                dialog.findViewById(
+                        R.id.etFinanceOverallBudgetAmount);
+
+        TextView overallBudgetError =
+                dialog.findViewById(
+                        R.id.tvFinanceOverallBudgetError);
+
+        // Apply initial overall budget visibility
+        overallBudgetInputContainer.setVisibility(
+                overallBudgetSwitch.isChecked()
+                        ? View.VISIBLE
+                        : View.GONE
+        );
+
+        // Initialize category budget controls
+        View addCategoryBudgetButton = dialog.findViewById(
+                R.id.btnFinanceCreateAddCategoryBudget);
+
+        View categoryBudgetEmptyState = dialog.findViewById(
+                R.id.financeCreateCategoryBudgetEmptyState);
+
+        android.widget.LinearLayout categoryBudgetList =
+                dialog.findViewById(
+                        R.id.financeCreateCategoryBudgetList);
+
+        TextView categoryBudgetError = dialog.findViewById(
+                R.id.tvFinanceCreateCategoryBudgetError);
+
+        // Retrieve existing expense categories
+        String[] budgetExpenseCategories =
+                getResources().getStringArray(
+                        R.array.finance_expense_categories);
+
+        // Track categories added to this budget
+        java.util.Set<String> selectedBudgetCategories =
+                new java.util.LinkedHashSet<>();
+
+        // Update category list visibility
+        Runnable updateCategoryBudgetVisibility = () -> {
+
+            boolean hasCategories =
+                    categoryBudgetList.getChildCount() > 0;
+
+            categoryBudgetEmptyState.setVisibility(
+                    hasCategories ? View.GONE : View.VISIBLE);
+
+            categoryBudgetList.setVisibility(
+                    hasCategories ? View.VISIBLE : View.GONE);
+        };
+
+        // Apply initial visibility
+        updateCategoryBudgetVisibility.run();
+
+        // Initialize allocation summary controls
+        View allocationSummary = dialog.findViewById(
+                R.id.financeCreateBudgetAllocationSummary);
+
+        TextView allocatedAmountText = dialog.findViewById(
+                R.id.tvFinanceCreateBudgetAllocated);
+
+        TextView unallocatedAmountText = dialog.findViewById(
+                R.id.tvFinanceCreateBudgetUnallocated);
+
+        TextView unallocatedLabel = dialog.findViewById(
+                R.id.tvFinanceCreateBudgetUnallocatedLabel);
+
+        TextView allocationPercentageText = dialog.findViewById(
+                R.id.tvFinanceCreateBudgetAllocationPercentage);
+
+        android.widget.ProgressBar allocationProgress =
+                dialog.findViewById(
+                        R.id.progressFinanceCreateBudgetAllocation);
+
+        TextView allocationError = dialog.findViewById(
+                R.id.tvFinanceCreateBudgetAllocationError);
+
+        // Calculate and refresh budget allocation
+        Runnable updateBudgetAllocation = () -> {
+
+            // Hide summary when overall budget is disabled
+            if (!overallBudgetSwitch.isChecked()) {
+
+                allocationSummary.setVisibility(View.GONE);
+                return;
+            }
+
+            // Retrieve overall budget amount
+            Long overallBudgetSen = parseBudgetAmountToSen(
+                    overallBudgetAmountInput.getText().toString());
+
+            // Hide summary until a valid overall amount is entered
+            if (overallBudgetSen == null) {
+
+                allocationSummary.setVisibility(View.GONE);
+                return;
+            }
+
+            // Retrieve all category budget amounts
+            long totalAllocatedSen = 0L;
+
+            for (int i = 0; i < categoryBudgetList.getChildCount(); i++) {
+
+                View categoryRow = categoryBudgetList.getChildAt(i);
+
+                android.widget.EditText categoryAmountInput =
+                        categoryRow.findViewById(
+                                R.id.etFinanceCategoryBudgetAmount);
+
+                String categoryAmountText =
+                        categoryAmountInput.getText().toString().trim();
+
+                // Ignore empty category amounts during editing
+                if (categoryAmountText.isEmpty()) {
+                    continue;
+                }
+
+                Long categoryAmountSen =
+                        parseBudgetAmountToSen(categoryAmountText);
+
+                // Avoid displaying an inaccurate allocation
+                if (categoryAmountSen == null) {
+
+                    allocationSummary.setVisibility(View.GONE);
+                    return;
+                }
+
+                // Prevent numeric overflow
+                if (categoryAmountSen > Long.MAX_VALUE - totalAllocatedSen) {
+
+                    allocationSummary.setVisibility(View.GONE);
+                    return;
+                }
+
+                totalAllocatedSen += categoryAmountSen;
+            }
+
+            // Calculate remaining allocation
+            long unallocatedSen =
+                    overallBudgetSen - totalAllocatedSen;
+
+            // Calculate allocation percentage
+            java.math.BigDecimal allocationPercentage =
+                    java.math.BigDecimal.valueOf(totalAllocatedSen)
+                            .multiply(java.math.BigDecimal.valueOf(100))
+                            .divide(
+                                    java.math.BigDecimal.valueOf(overallBudgetSen),
+                                    1,
+                                    java.math.RoundingMode.HALF_UP
+                            );
+
+            // Display allocation summary
+            allocationSummary.setVisibility(View.VISIBLE);
+
+            // Display total allocated amount
+            allocatedAmountText.setText(
+                    formatAmount(totalAllocatedSen));
+
+            // Display percentage
+            allocationPercentageText.setText(
+                    allocationPercentage.toPlainString()
+                            + "% allocated");
+
+            // Update progress bar, capped at 100%
+            int progressValue = allocationPercentage
+                    .min(java.math.BigDecimal.valueOf(100))
+                    .setScale(0, java.math.RoundingMode.HALF_UP)
+                    .intValue();
+
+            allocationProgress.setProgress(progressValue);
+
+            // Handle over-allocation
+            if (unallocatedSen < 0) {
+
+                unallocatedLabel.setText("Overallocated");
+
+                unallocatedAmountText.setText(
+                        formatAmount(-unallocatedSen));
+
+                unallocatedAmountText.setTextColor(
+                        android.graphics.Color.parseColor("#B91C1C"));
+
+                allocationPercentageText.setTextColor(
+                        android.graphics.Color.parseColor("#B91C1C"));
+
+                allocationProgress.setProgressTintList(
+                        android.content.res.ColorStateList.valueOf(
+                                android.graphics.Color.parseColor("#B91C1C")));
+
+                allocationError.setText(
+                        "Total category limits exceed the overall budget.");
+
+                allocationError.setVisibility(View.VISIBLE);
+
+            } else {
+
+                // Restore normal allocation appearance
+                unallocatedLabel.setText("Unallocated");
+
+                unallocatedAmountText.setText(
+                        formatAmount(unallocatedSen));
+
+                unallocatedAmountText.setTextColor(
+                        android.graphics.Color.parseColor("#166534"));
+
+                allocationPercentageText.setTextColor(
+                        android.graphics.Color.parseColor("#164E91"));
+
+                allocationProgress.setProgressTintList(
+                        android.content.res.ColorStateList.valueOf(
+                                android.graphics.Color.parseColor("#164E91")));
+
+                allocationError.setVisibility(View.GONE);
+            }
+        };
+
+        // Initialize budget alert thresholds
+        final int[] budgetThresholds = {
+                BudgetPlan.DEFAULT_FIRST_THRESHOLD,
+                BudgetPlan.DEFAULT_WARNING_THRESHOLD,
+                BudgetPlan.DEFAULT_CRITICAL_THRESHOLD
+        };
+
+        // Threshold percentage displays
+        TextView firstThresholdValue = dialog.findViewById(
+                R.id.tvFinanceFirstThresholdValue);
+
+        TextView warningThresholdValue = dialog.findViewById(
+                R.id.tvFinanceWarningThresholdValue);
+
+        TextView criticalThresholdValue = dialog.findViewById(
+                R.id.tvFinanceCriticalThresholdValue);
+
+        // First reminder adjustment buttons
+        View firstThresholdMinus = dialog.findViewById(
+                R.id.btnFinanceFirstThresholdMinus);
+
+        View firstThresholdPlus = dialog.findViewById(
+                R.id.btnFinanceFirstThresholdPlus);
+
+        // Warning reminder adjustment buttons
+        View warningThresholdMinus = dialog.findViewById(
+                R.id.btnFinanceWarningThresholdMinus);
+
+        View warningThresholdPlus = dialog.findViewById(
+                R.id.btnFinanceWarningThresholdPlus);
+
+        // Critical reminder adjustment buttons
+        View criticalThresholdMinus = dialog.findViewById(
+                R.id.btnFinanceCriticalThresholdMinus);
+
+        View criticalThresholdPlus = dialog.findViewById(
+                R.id.btnFinanceCriticalThresholdPlus);
+
+        // Reset threshold button
+        View resetThresholdButton = dialog.findViewById(
+                R.id.btnFinanceBudgetResetThresholds);
+
+        // Threshold validation error
+        TextView thresholdError = dialog.findViewById(
+                R.id.tvFinanceBudgetThresholdError);
+
+        // Initialize threshold trigger amount displays
+        TextView firstTriggerAmount = dialog.findViewById(
+                R.id.tvFinanceFirstTriggerAmount);
+
+        TextView warningTriggerAmount = dialog.findViewById(
+                R.id.tvFinanceWarningTriggerAmount);
+
+        TextView criticalTriggerAmount = dialog.findViewById(
+                R.id.tvFinanceCriticalTriggerAmount);
+
+        // Calculate and refresh threshold trigger amounts
+        Runnable updateTriggerAmounts = () -> {
+
+            // Retrieve overall budget amount
+            Long overallBudgetSen = parseBudgetAmountToSen(
+                    overallBudgetAmountInput.getText().toString());
+
+            // Hide trigger amounts when no valid overall budget exists
+            if (!overallBudgetSwitch.isChecked()
+                    || overallBudgetSen == null) {
+
+                firstTriggerAmount.setVisibility(View.GONE);
+                warningTriggerAmount.setVisibility(View.GONE);
+                criticalTriggerAmount.setVisibility(View.GONE);
+
+                return;
+            }
+
+            // Convert budget amount for precise calculation
+            java.math.BigDecimal budgetAmount =
+                    java.math.BigDecimal.valueOf(overallBudgetSen);
+
+            // Calculate first reminder amount
+            long firstTriggerSen = budgetAmount
+                    .multiply(java.math.BigDecimal.valueOf(
+                            budgetThresholds[0]))
+                    .divide(
+                            java.math.BigDecimal.valueOf(100),
+                            0,
+                            java.math.RoundingMode.CEILING
+                    )
+                    .longValueExact();
+
+            // Calculate warning reminder amount
+            long warningTriggerSen = budgetAmount
+                    .multiply(java.math.BigDecimal.valueOf(
+                            budgetThresholds[1]))
+                    .divide(
+                            java.math.BigDecimal.valueOf(100),
+                            0,
+                            java.math.RoundingMode.CEILING
+                    )
+                    .longValueExact();
+
+            // Calculate critical reminder amount
+            long criticalTriggerSen = budgetAmount
+                    .multiply(java.math.BigDecimal.valueOf(
+                            budgetThresholds[2]))
+                    .divide(
+                            java.math.BigDecimal.valueOf(100),
+                            0,
+                            java.math.RoundingMode.CEILING
+                    )
+                    .longValueExact();
+
+            // Display formatted trigger amounts
+            firstTriggerAmount.setText(
+                    "Trigger at " + formatAmount(firstTriggerSen));
+
+            warningTriggerAmount.setText(
+                    "Trigger at " + formatAmount(warningTriggerSen));
+
+            criticalTriggerAmount.setText(
+                    "Trigger at " + formatAmount(criticalTriggerSen));
+
+            // Show trigger amounts
+            firstTriggerAmount.setVisibility(View.VISIBLE);
+            warningTriggerAmount.setVisibility(View.VISIBLE);
+            criticalTriggerAmount.setVisibility(View.VISIBLE);
+        };
+
+        // Refresh threshold values and button states
+        Runnable updateBudgetThresholds = () -> {
+
+            // Display current percentages
+            firstThresholdValue.setText(
+                    budgetThresholds[0] + "%");
+
+            warningThresholdValue.setText(
+                    budgetThresholds[1] + "%");
+
+            criticalThresholdValue.setText(
+                    budgetThresholds[2] + "%");
+
+            // First reminder boundaries
+            firstThresholdMinus.setEnabled(
+                    budgetThresholds[0] > 1);
+
+            firstThresholdPlus.setEnabled(
+                    budgetThresholds[0] < budgetThresholds[1] - 1);
+
+            // Warning reminder boundaries
+            warningThresholdMinus.setEnabled(
+                    budgetThresholds[1] > budgetThresholds[0] + 1);
+
+            warningThresholdPlus.setEnabled(
+                    budgetThresholds[1] < budgetThresholds[2] - 1);
+
+            // Critical reminder boundaries
+            criticalThresholdMinus.setEnabled(
+                    budgetThresholds[2] > budgetThresholds[1] + 1);
+
+            criticalThresholdPlus.setEnabled(
+                    budgetThresholds[2] < 100);
+
+            // Clear previous threshold errors
+            thresholdError.setVisibility(View.GONE);
+
+            // Refresh corresponding RM trigger amounts
+            updateTriggerAmounts.run();
+        };
+
+        // Decrease first reminder
+        firstThresholdMinus.setOnClickListener(v -> {
+
+            if (budgetThresholds[0] > 1) {
+
+                budgetThresholds[0]--;
+                updateBudgetThresholds.run();
+            }
+        });
+
+        // Increase first reminder
+        firstThresholdPlus.setOnClickListener(v -> {
+
+            if (budgetThresholds[0] < budgetThresholds[1] - 1) {
+
+                budgetThresholds[0]++;
+                updateBudgetThresholds.run();
+            }
+        });
+
+        // Decrease warning reminder
+        warningThresholdMinus.setOnClickListener(v -> {
+
+            if (budgetThresholds[1] > budgetThresholds[0] + 1) {
+
+                budgetThresholds[1]--;
+                updateBudgetThresholds.run();
+            }
+        });
+
+        // Increase warning reminder
+        warningThresholdPlus.setOnClickListener(v -> {
+
+            if (budgetThresholds[1] < budgetThresholds[2] - 1) {
+
+                budgetThresholds[1]++;
+                updateBudgetThresholds.run();
+            }
+        });
+
+        // Decrease critical reminder
+        criticalThresholdMinus.setOnClickListener(v -> {
+
+            if (budgetThresholds[2] > budgetThresholds[1] + 1) {
+
+                budgetThresholds[2]--;
+                updateBudgetThresholds.run();
+            }
+        });
+
+        // Increase critical reminder
+        criticalThresholdPlus.setOnClickListener(v -> {
+
+            if (budgetThresholds[2] < 100) {
+
+                budgetThresholds[2]++;
+                updateBudgetThresholds.run();
+            }
+        });
+
+        // Restore default alert thresholds
+        resetThresholdButton.setOnClickListener(v -> {
+
+            budgetThresholds[0] = BudgetPlan.DEFAULT_FIRST_THRESHOLD;
+            budgetThresholds[1] = BudgetPlan.DEFAULT_WARNING_THRESHOLD;
+            budgetThresholds[2] = BudgetPlan.DEFAULT_CRITICAL_THRESHOLD;
+
+            updateBudgetThresholds.run();
+        });
+
+        // Apply initial threshold values
+        updateBudgetThresholds.run();
+
+        // Validate budget alert thresholds before saving
+        java.util.function.BooleanSupplier validateBudgetThresholds = () -> {
+
+            // Retrieve selected threshold values
+            int first = budgetThresholds[0];
+            int warning = budgetThresholds[1];
+            int critical = budgetThresholds[2];
+
+            // Clear previous validation error
+            thresholdError.setText("");
+            thresholdError.setVisibility(View.GONE);
+
+            // Validate percentage boundaries
+            if (first < 1 || first > 100
+                    || warning < 1 || warning > 100
+                    || critical < 1 || critical > 100) {
+
+                thresholdError.setText(
+                        "Alert thresholds must be between 1% and 100%.");
+
+                thresholdError.setVisibility(View.VISIBLE);
+
+                return false;
+            }
+
+            // Validate ascending threshold sequence
+            if (first >= warning || warning >= critical) {
+
+                thresholdError.setText(
+                        "Each alert threshold must be higher than the previous one.");
+
+                thresholdError.setVisibility(View.VISIBLE);
+
+                return false;
+            }
+
+            // All threshold values are valid
+            return true;
+        };
+
+        // Observe budget amount changes in real time
+        android.text.TextWatcher budgetAllocationWatcher =
+                new android.text.TextWatcher() {
+
+                    @Override
+                    public void beforeTextChanged(
+                            CharSequence s,
+                            int start,
+                            int count,
+                            int after) {
+                        // No action required
+                    }
+
+                    @Override
+                    public void onTextChanged(
+                            CharSequence s,
+                            int start,
+                            int before,
+                            int count) {
+                        // No action required
+                    }
+
+                    @Override
+                    public void afterTextChanged(
+                            android.text.Editable s) {
+
+                        // Refresh allocation summary
+                        updateBudgetAllocation.run();
+
+                        // Refresh spending alert trigger amounts
+                        updateTriggerAmounts.run();
+                    }
+                };
+
+        // Validate overall budget when focus changes
+        overallBudgetAmountInput.setOnFocusChangeListener(
+                (view, hasFocus) -> {
+
+                    if (hasFocus || !overallBudgetSwitch.isChecked()) {
+
+                        // Hide errors while editing
+                        overallBudgetError.setText("");
+                        overallBudgetError.setVisibility(View.GONE);
+
+                        return;
+                    }
+
+                    String errorMessage = getBudgetAmountError(
+                            overallBudgetAmountInput.getText().toString());
+
+                    if (errorMessage != null) {
+
+                        overallBudgetError.setText(errorMessage);
+                        overallBudgetError.setVisibility(View.VISIBLE);
+
+                    } else {
+
+                        overallBudgetError.setText("");
+                        overallBudgetError.setVisibility(View.GONE);
+                    }
+                }
+        );
+
+        // Observe overall budget amount changes
+        overallBudgetAmountInput.addTextChangedListener(
+                budgetAllocationWatcher);
+
+        // Apply initial allocation state
+        updateBudgetAllocation.run();
+
+        // Synchronize overall budget visibility and allocation
+        overallBudgetSwitch.setOnCheckedChangeListener(
+                (buttonView, isChecked) -> {
+
+                    if (isChecked) {
+
+                        // Show the overall budget input
+                        overallBudgetInputContainer.setVisibility(
+                                View.VISIBLE);
+
+                    } else {
+
+                        // Preserve the entered amount
+                        overallBudgetAmountInput.clearFocus();
+
+                        // Clear previous validation errors
+                        overallBudgetError.setText("");
+                        overallBudgetError.setVisibility(View.GONE);
+
+                        // Dismiss the numeric keyboard
+                        android.view.inputmethod.InputMethodManager inputManager =
+                                (android.view.inputmethod.InputMethodManager)
+                                        getSystemService(INPUT_METHOD_SERVICE);
+
+                        if (inputManager != null) {
+
+                            inputManager.hideSoftInputFromWindow(
+                                    overallBudgetAmountInput.getWindowToken(),
+                                    0);
+                        }
+
+                        // Hide the overall budget input
+                        overallBudgetInputContainer.setVisibility(
+                                View.GONE);
+                    }
+
+                    // Refresh the allocation summary
+                    updateBudgetAllocation.run();
+
+                    // Synchronize spending alert trigger amounts
+                    updateTriggerAmounts.run();
+                }
+        );
+
+        // Handle Add Category Budget
+        addCategoryBudgetButton.setOnClickListener(v -> {
+
+            // Retrieve categories that have not been added
+            java.util.List<String> availableBudgetCategories =
+                    new java.util.ArrayList<>();
+
+            for (String category : budgetExpenseCategories) {
+
+                if (!selectedBudgetCategories.contains(category)
+                        && !availableBudgetCategories.contains(category)) {
+
+                    availableBudgetCategories.add(category);
+                }
+            }
+
+            // Prevent duplicate category budgets
+            if (availableBudgetCategories.isEmpty()) {
+
+                android.widget.Toast.makeText(
+                        this,
+                        "All available categories have been added.",
+                        android.widget.Toast.LENGTH_SHORT
+                ).show();
+
+                return;
+            }
+
+            String[] categoryOptions =
+                    availableBudgetCategories.toArray(new String[0]);
+
+            // Display category selection dialog
+            new AlertDialog.Builder(this)
+                    .setTitle("Select Category")
+                    .setItems(categoryOptions, (categoryDialog, which) -> {
+
+                        String selectedCategory = categoryOptions[which];
+
+                        // Prevent duplicate insertion
+                        if (!selectedBudgetCategories.add(selectedCategory)) {
+                            return;
+                        }
+
+                        // Create category budget row
+                        View categoryRow = getLayoutInflater().inflate(
+                                R.layout.item_finance_category_budget,
+                                categoryBudgetList,
+                                false
+                        );
+
+                        // Store the category name
+                        categoryRow.setTag(selectedCategory);
+
+                        // Locate category row controls
+                        TextView categoryName = categoryRow.findViewById(
+                                R.id.tvFinanceCategoryBudgetName);
+
+                        View removeCategoryButton = categoryRow.findViewById(
+                                R.id.btnFinanceRemoveCategoryBudget);
+
+                        // Display selected category
+                        categoryName.setText(selectedCategory);
+
+                        // Locate category budget amount input
+                        android.widget.EditText categoryBudgetAmountInput =
+                                categoryRow.findViewById(
+                                        R.id.etFinanceCategoryBudgetAmount);
+
+                        // Observe category amount changes
+                        categoryBudgetAmountInput.addTextChangedListener(
+                                budgetAllocationWatcher);
+
+                        // Locate individual category amount error
+                        TextView categoryAmountError = categoryRow.findViewById(
+                                R.id.tvFinanceCategoryBudgetAmountError);
+
+                        // Validate category amount when focus changes
+                        categoryBudgetAmountInput.setOnFocusChangeListener(
+                                (view, hasFocus) -> {
+
+                                    if (hasFocus) {
+
+                                        // Hide errors while editing
+                                        categoryAmountError.setText("");
+                                        categoryAmountError.setVisibility(View.GONE);
+
+                                        return;
+                                    }
+
+                                    String errorMessage = getBudgetAmountError(
+                                            categoryBudgetAmountInput.getText().toString());
+
+                                    if (errorMessage != null) {
+
+                                        categoryAmountError.setText(errorMessage);
+                                        categoryAmountError.setVisibility(View.VISIBLE);
+
+                                    } else {
+
+                                        categoryAmountError.setText("");
+                                        categoryAmountError.setVisibility(View.GONE);
+                                    }
+                                }
+                        );
+
+                        // Improve accessibility
+                        removeCategoryButton.setContentDescription(
+                                "Remove " + selectedCategory + " budget");
+
+                        // Handle category removal
+                        removeCategoryButton.setOnClickListener(removeView -> {
+
+                            selectedBudgetCategories.remove(selectedCategory);
+
+                            categoryBudgetList.removeView(categoryRow);
+
+                            categoryBudgetError.setVisibility(View.GONE);
+
+                            updateCategoryBudgetVisibility.run();
+
+                            // Recalculate allocation after category removal
+                            updateBudgetAllocation.run();
+                        });
+
+                        // Add the category row
+                        categoryBudgetList.addView(categoryRow);
+
+                        // Recalculate allocation after category addition
+                        updateBudgetAllocation.run();
+
+                        // Clear previous category errors
+                        categoryBudgetError.setVisibility(View.GONE);
+
+                        // Refresh category list visibility
+                        updateCategoryBudgetVisibility.run();
+
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+
+        // Validate all budget amounts before saving
+        java.util.function.BooleanSupplier validateBudgetAmounts = () -> {
+
+            boolean isValid = true;
+            boolean overallEnabled = overallBudgetSwitch.isChecked();
+
+            Long overallBudgetSen = null;
+            long totalCategorySen = 0L;
+
+            // Clear previous validation errors
+            overallBudgetError.setText("");
+            overallBudgetError.setVisibility(View.GONE);
+
+            categoryBudgetError.setText("");
+            categoryBudgetError.setVisibility(View.GONE);
+
+            // Require at least one budget
+            if (!overallEnabled && categoryBudgetList.getChildCount() == 0) {
+
+                categoryBudgetError.setText(
+                        "Enable Overall Budget or add a category budget.");
+
+                categoryBudgetError.setVisibility(View.VISIBLE);
+
+                return false;
+            }
+
+            // Validate overall budget amount
+            if (overallEnabled) {
+
+                String overallInput =
+                        overallBudgetAmountInput.getText().toString();
+
+                String errorMessage =
+                        getBudgetAmountError(overallInput);
+
+                if (errorMessage != null) {
+
+                    overallBudgetError.setText(errorMessage);
+                    overallBudgetError.setVisibility(View.VISIBLE);
+
+                    isValid = false;
+
+                } else {
+
+                    overallBudgetSen =
+                            parseBudgetAmountToSen(overallInput);
+                }
+            }
+
+            // Validate all category budget amounts
+            for (int i = 0; i < categoryBudgetList.getChildCount(); i++) {
+
+                View categoryRow = categoryBudgetList.getChildAt(i);
+
+                android.widget.EditText amountInput =
+                        categoryRow.findViewById(
+                                R.id.etFinanceCategoryBudgetAmount);
+
+                TextView amountError =
+                        categoryRow.findViewById(
+                                R.id.tvFinanceCategoryBudgetAmountError);
+
+                String input = amountInput.getText().toString();
+
+                String errorMessage = getBudgetAmountError(input);
+
+                // Clear previous category error
+                amountError.setText("");
+                amountError.setVisibility(View.GONE);
+
+                if (errorMessage != null) {
+
+                    amountError.setText(errorMessage);
+                    amountError.setVisibility(View.VISIBLE);
+
+                    isValid = false;
+                    continue;
+                }
+
+                Long amountSen = parseBudgetAmountToSen(input);
+
+                // Prevent numeric overflow
+                if (amountSen == null
+                        || amountSen > Long.MAX_VALUE - totalCategorySen) {
+
+                    categoryBudgetError.setText(
+                            "The total category budget is too large.");
+
+                    categoryBudgetError.setVisibility(View.VISIBLE);
+
+                    isValid = false;
+                    continue;
+                }
+
+                totalCategorySen += amountSen;
+            }
+
+            // Refresh allocation summary
+            updateBudgetAllocation.run();
+
+            // Reject invalid input
+            if (!isValid) {
+                return false;
+            }
+
+            // Prevent category allocation exceeding overall budget
+            if (overallEnabled
+                    && overallBudgetSen != null
+                    && totalCategorySen > overallBudgetSen) {
+
+                allocationError.setText(
+                        "Total category limits exceed the overall budget.");
+
+                allocationError.setVisibility(View.VISIBLE);
+
+                return false;
+            }
+
+            // All budget amounts are valid
+            return true;
+        };
+
+        // Validate the complete Create Budget form
+        java.util.function.BooleanSupplier validateCreateBudgetForm = () -> {
+
+            // Step 1: Validate budget dates
+            if (!validateBudgetDatesBeforeSave.getAsBoolean()) {
+
+                return false;
+            }
+
+            // Step 2: Validate overall budget,
+            // category budgets and budget allocation
+            if (!validateBudgetAmounts.getAsBoolean()) {
+
+                return false;
+            }
+
+            // Step 3: Validate budget alert thresholds
+            if (!validateBudgetThresholds.getAsBoolean()) {
+
+                return false;
+            }
+
+            // All form validation checks have passed
+            return true;
+        };
+
+
+// Resolve the selected budget period type
+        java.util.function.Supplier<BudgetPlan.BudgetPeriodType>
+                resolveBudgetPeriodType = () -> {
+
+            if (dailyCard.isSelected()) {
+                return BudgetPlan.BudgetPeriodType.DAILY;
+            }
+
+            if (weeklyCard.isSelected()) {
+                return BudgetPlan.BudgetPeriodType.WEEKLY;
+            }
+
+            if (monthlyCard.isSelected()) {
+                return BudgetPlan.BudgetPeriodType.MONTHLY;
+            }
+
+            if (customCard.isSelected()) {
+                return BudgetPlan.BudgetPeriodType.CUSTOM;
+            }
+
+            throw new IllegalStateException(
+                    "No budget period has been selected");
+        };
+
+
+        // Resolve renewal settings according to the selected period
+        java.util.function.BooleanSupplier resolveBudgetRecurring = () -> {
+
+            BudgetPlan.BudgetPeriodType periodType =
+                    resolveBudgetPeriodType.get();
+
+            switch (periodType) {
+
+                case DAILY:
+                    return true;
+
+                case WEEKLY:
+                case MONTHLY:
+                    return recurringBudgetSwitch.isChecked();
+
+                case CUSTOM:
+                    return false;
+
+                default:
+                    throw new IllegalStateException(
+                            "Unsupported budget period type");
+            }
+        };
+
+        // Locate the Save Budget button
+        View saveBudgetButton = dialog.findViewById(
+                R.id.btnFinanceSaveBudget);
+
+        // Handle Save Budget button click
+        saveBudgetButton.setOnClickListener(v -> {
+
+            // Validate the complete budget form
+            if (!validateCreateBudgetForm.getAsBoolean()) {
+
+                return;
+            }
+
+            // Temporary confirmation for form validation
+            android.widget.Toast.makeText(
+                    FinancialManagementActivity.this,
+                    "Budget details validated successfully.",
+                    android.widget.Toast.LENGTH_SHORT
+            ).show();
+
+            // Budget conflict detection will be added here
+
+            // Budget creation and storage will be added here
+
+        });
+
+        View closeButton = dialog.findViewById(
+                R.id.btnFinanceCloseCreateBudget
+        );
+
+        View cancelButton = dialog.findViewById(
+                R.id.btnFinanceCancelCreateBudget
+        );
+
+        closeButton.setOnClickListener(v -> dialog.dismiss());
+
+        cancelButton.setOnClickListener(v -> dialog.dismiss());
+
+        dialog.show();
+
+        android.view.Window window = dialog.getWindow();
+
+        if (window != null) {
+
+            window.setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(
+                            android.graphics.Color.TRANSPARENT
+                    )
+            );
+
+            android.graphics.Rect visibleFrame =
+                    new android.graphics.Rect();
+
+            getWindow().getDecorView()
+                    .getWindowVisibleDisplayFrame(visibleFrame);
+
+            int dialogWidth =
+                    (int) (visibleFrame.width() * 0.94f);
+
+            int dialogHeight =
+                    (int) (visibleFrame.height() * 0.90f);
+
+            window.setLayout(dialogWidth, dialogHeight);
+
+            window.setSoftInputMode(
+                    android.view.WindowManager.LayoutParams
+                            .SOFT_INPUT_ADJUST_RESIZE
+            );
+        }
+    }
+
+    // Update financial amount visibility
+    private void updateBalanceVisibility() {
 
         // Synchronize individual account balances
         updateFinanceAccountList();
@@ -3903,6 +5566,258 @@ public class FinancialManagementActivity extends AppCompatActivity {
 
             btnFinanceVisibility.setContentDescription(
                     "Show financial amounts");
+        }
+    }
+
+    // Normalize budget dates to the beginning of the day
+    private java.util.Calendar normalizeBudgetDate(
+            java.util.Calendar date) {
+
+        java.util.Calendar normalizedDate =
+                (java.util.Calendar) date.clone();
+
+        normalizedDate.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        normalizedDate.set(java.util.Calendar.MINUTE, 0);
+        normalizedDate.set(java.util.Calendar.SECOND, 0);
+        normalizedDate.set(java.util.Calendar.MILLISECOND, 0);
+
+        return normalizedDate;
+    }
+
+    // Calculate the inclusive end date of a fixed budget period
+    private java.util.Calendar calculateBudgetEndDate(
+            java.util.Calendar startDate,
+            int durationDays) {
+
+        if (durationDays <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Budget duration must be greater than zero.");
+        }
+
+        java.util.Calendar endDate =
+                normalizeBudgetDate(startDate);
+
+        // Include the starting date as day one
+        endDate.add(
+                java.util.Calendar.DAY_OF_MONTH,
+                durationDays - 1);
+
+        return endDate;
+    }
+
+    // Format a single budget date
+    private String formatBudgetDate(
+            java.util.Calendar date) {
+
+        java.text.SimpleDateFormat dateFormat =
+                new java.text.SimpleDateFormat(
+                        "d MMM yyyy",
+                        java.util.Locale.ENGLISH);
+
+        dateFormat.setTimeZone(date.getTimeZone());
+
+        return dateFormat.format(date.getTime());
+    }
+
+    // Automatically simplify a budget date range
+    private String formatBudgetDateRange(
+            java.util.Calendar startDate,
+            java.util.Calendar endDate) {
+
+        // Retrieve starting date information
+        int startDay = startDate.get(
+                java.util.Calendar.DAY_OF_MONTH);
+
+        int startMonth = startDate.get(
+                java.util.Calendar.MONTH);
+
+        int startYear = startDate.get(
+                java.util.Calendar.YEAR);
+
+        // Retrieve ending date information
+        int endDay = endDate.get(
+                java.util.Calendar.DAY_OF_MONTH);
+
+        int endMonth = endDate.get(
+                java.util.Calendar.MONTH);
+
+        int endYear = endDate.get(
+                java.util.Calendar.YEAR);
+
+        // Same day
+        // Example: 26 Dec 2026
+        if (startYear == endYear
+                && startMonth == endMonth
+                && startDay == endDay) {
+
+            return formatBudgetDate(startDate);
+        }
+
+        // Same month and same year
+        // Example: 1 – 30 Jan 2027
+        if (startYear == endYear
+                && startMonth == endMonth) {
+
+            return startDay + " – "
+                    + formatBudgetDate(endDate);
+        }
+
+        // Different months within the same year
+        // Example: 15 Jan – 13 Feb 2027
+        if (startYear == endYear) {
+
+            java.text.SimpleDateFormat shortDateFormat =
+                    new java.text.SimpleDateFormat(
+                            "d MMM",
+                            java.util.Locale.ENGLISH);
+
+            shortDateFormat.setTimeZone(
+                    startDate.getTimeZone());
+
+            return shortDateFormat.format(startDate.getTime())
+                    + " – "
+                    + formatBudgetDate(endDate);
+        }
+
+        // Different years
+        // Example: 26 Dec 2026 – 24 Jan 2027
+        return formatBudgetDate(startDate)
+                + " – "
+                + formatBudgetDate(endDate);
+    }
+
+    // Validate budget start and end dates
+    private String getBudgetDateError(
+            java.util.Calendar startDate,
+            java.util.Calendar endDate) {
+
+        // Validate start date
+        if (startDate == null) {
+
+            return "Please select a start date.";
+        }
+
+        // Validate end date
+        if (endDate == null) {
+
+            return "Please select an end date.";
+        }
+
+        // Retrieve the current date
+        java.util.Calendar today =
+                normalizeBudgetDate(
+                        java.util.Calendar.getInstance());
+
+        // Normalize selected dates
+        java.util.Calendar normalizedStartDate =
+                normalizeBudgetDate(startDate);
+
+        java.util.Calendar normalizedEndDate =
+                normalizeBudgetDate(endDate);
+
+        // Prevent invalid date ranges
+        if (normalizedEndDate.before(normalizedStartDate)) {
+
+            return "End date cannot be earlier than start date.";
+        }
+
+        // Prevent creation of expired budgets
+        if (normalizedEndDate.before(today)) {
+
+            return "This budget period has already ended. "
+                    + "Please select a valid budget period.";
+        }
+
+        // Budget dates are valid
+        return null;
+    }
+
+    // Validate budget amount and return an error message
+    private String getBudgetAmountError(String input) {
+
+        // Check for empty input
+        if (input == null || input.trim().isEmpty()) {
+            return "Please enter a budget amount.";
+        }
+
+        String amountText = input.trim();
+
+        // Validate numeric format
+        if (!amountText.matches("[0-9]+(?:\\.[0-9]+)?")) {
+            return "Please enter a valid amount.";
+        }
+
+        // Check decimal precision
+        int decimalPosition = amountText.indexOf('.');
+
+        if (decimalPosition >= 0
+                && amountText.length() - decimalPosition - 1 > 2) {
+
+            return "Enter no more than 2 decimal places.";
+        }
+
+        try {
+
+            java.math.BigDecimal amount =
+                    new java.math.BigDecimal(amountText);
+
+            // Reject zero or negative amounts
+            if (amount.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+
+                return "Budget amount must be greater than RM 0.";
+            }
+
+            // Verify the amount can be stored in sen
+            if (parseBudgetAmountToSen(amountText) == null) {
+
+                return "This amount is too large.";
+            }
+
+        } catch (NumberFormatException e) {
+
+            return "Please enter a valid amount.";
+        }
+
+        // No validation errors
+        return null;
+    }
+
+    // Convert budget amount input into sen
+    private Long parseBudgetAmountToSen(String input) {
+
+        if (input == null) {
+            return null;
+        }
+
+        String amountText = input.trim();
+
+        // Reject empty input
+        if (amountText.isEmpty()) {
+            return null;
+        }
+
+        // Allow positive numbers with up to two decimal places
+        if (!amountText.matches("[0-9]+(?:\\.[0-9]{1,2})?")) {
+            return null;
+        }
+
+        try {
+
+            java.math.BigDecimal amount =
+                    new java.math.BigDecimal(amountText);
+
+            // Budget amount must be greater than zero
+            if (amount.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                return null;
+            }
+
+            // Convert Malaysian Ringgit into sen
+            return amount.movePointRight(2).longValueExact();
+
+        } catch (ArithmeticException | NumberFormatException e) {
+
+            return null;
         }
     }
 

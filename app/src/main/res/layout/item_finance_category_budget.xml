@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/financeCategoryBudgetRow"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    android:orientation="vertical"
+    android:background="@drawable/bg_finance_category_budget_row"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="14dp">
+
+    <!-- Category header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:baselineAligned="false">
+
+        <!-- Category name -->
+        <TextView
+            android:id="@+id/tvFinanceCategoryBudgetName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:labelFor="@id/etFinanceCategoryBudgetAmount"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            tools:text="Food &amp; Drinks" />
+
+        <!-- Remove category budget -->
+        <ImageButton
+            android:id="@+id/btnFinanceRemoveCategoryBudget"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:scaleType="centerInside"
+            android:contentDescription="Remove category budget"
+            app:tint="#64748B" />
+
+    </LinearLayout>
+
+    <!-- Category budget amount -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_finance_budget_threshold_input"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <!-- Currency prefix -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="RM"
+            android:textColor="#475569"
+            android:textSize="14sp" />
+
+        <!-- Editable category amount -->
+        <EditText
+            android:id="@+id/etFinanceCategoryBudgetAmount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:minHeight="48dp"
+            android:background="@android:color/transparent"
+            android:gravity="start|center_vertical"
+            android:hint="0.00"
+            android:inputType="numberDecimal"
+            android:digits="0123456789."
+            android:singleLine="true"
+            android:imeOptions="actionDone"
+            android:textColor="@color/finance_text_primary"
+            android:textColorHint="#475569"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            tools:text="300.00" />
+
+    </LinearLayout>
+
+    <!-- Category budget validation error -->
+    <TextView
+        android:id="@+id/tvFinanceCategoryBudgetAmountError"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="#B91C1C"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+</LinearLayout>
