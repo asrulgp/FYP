@@ -1,15 +1,45 @@
+# ==================================================
+# S-Helper - Git Ignore Configuration
+# ==================================================
+
+# Android Studio / IntelliJ IDEA
 *.iml
-.gradle
-/local.properties
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+
+# Gradle and Build Outputs
+.gradle/
+build/
+
+# Local Development Configuration
 local.properties
+
+# Android Native Build Files
+.externalNativeBuild/
+.cxx/
+
+# Android Studio Captures
+/captures
+
+# Android Application Packages
+*.apk
+*.aab
+
+# Signing Keys and Credentials
+*.jks
+*.keystore
+keystore.properties
+key.properties
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Operating System Files
+.DS_Store
+Thumbs.db
