@@ -99,6 +99,19 @@
                     android:alpha="0.2"
                     android:importantForAccessibility="no" />
 
+                    <!-- Current financial summary period -->
+                    <TextView
+                        android:id="@+id/tvFinanceSummaryPeriod"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:textColor="@color/finance_text_white"
+                        android:textSize="14sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:visibility="gone"
+                        tools:visibility="visible"
+                        tools:text="December 2026" />
+
                 <!-- Income and Expenses section -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -160,7 +173,60 @@
 
                 </LinearLayout>
 
+                </LinearLayout>
+
             </LinearLayout>
+
+            <!-- Independent My Accounts card -->
+            <LinearLayout
+                android:id="@+id/financeAccountsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_finance_card">
+
+                <!-- Permanent My Accounts header -->
+                <LinearLayout
+                    android:id="@+id/financeAccountsHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:baselineAligned="false"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <!-- My Accounts section title -->
+                    <TextView
+                        android:id="@+id/tvFinanceAccountsHeaderTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="My Accounts"
+                        android:textColor="@color/finance_text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        tools:text="My Accounts (3)" />
+
+                    <!-- Contextual Add Account action -->
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnFinanceAddAccountHeader"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="0dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:text="+"
+                        android:textColor="@color/finance_primary"
+                        android:textSize="26sp"
+                        android:contentDescription="Add account" />
+
+                </LinearLayout>
 
                 <!-- Add Account button for users without accounts -->
                 <androidx.appcompat.widget.AppCompatButton
@@ -168,27 +234,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="56dp"
-                    android:background="#14FFFFFF"
+                    android:background="@android:color/transparent"
                     android:foreground="?attr/selectableItemBackground"
                     android:gravity="center"
                     android:text="＋ Add account"
                     android:textAllCaps="false"
-                    android:textColor="@color/finance_text_white"
+                    android:textColor="@color/finance_primary"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:visibility="visible" />
-
-                <!-- My Accounts expandable bar -->
-                <FrameLayout
-                    android:id="@+id/financeAccountBar"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone">
-
-                    <include
-                        layout="@layout/view_finance_account_bar" />
-
-                </FrameLayout>
 
                 <!-- Expandable account list -->
                 <LinearLayout
@@ -196,7 +250,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#14FFFFFF"
+                    android:background="@android:color/transparent"
                     android:paddingStart="20dp"
                     android:paddingEnd="20dp"
                     android:paddingBottom="12dp"
@@ -204,388 +258,9 @@
 
             </LinearLayout>
 
-            <!-- Quick Action Buttons -->
-            <LinearLayout
-                android:id="@+id/financeQuickActions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="horizontal"
-                android:baselineAligned="false">
-
-                <!-- Income Button -->
-                <LinearLayout
-                    android:id="@+id/btnFinanceIncome"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:background="@drawable/bg_finance_card"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="12dp">
-
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_finance_action_circle"
-                        android:backgroundTint="@color/finance_income_light"
-                        android:src="@drawable/ic_finance_income"
-                        android:scaleType="center"
-                        android:importantForAccessibility="no" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Income"
-                        android:textSize="12sp"
-                        android:textColor="@color/finance_text_primary"
-                        android:gravity="center" />
-
-                </LinearLayout>
-
-                <!-- Expense Button -->
-                <LinearLayout
-                    android:id="@+id/btnFinanceExpense"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginEnd="4dp"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:background="@drawable/bg_finance_card"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="12dp">
-
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_finance_action_circle"
-                        android:backgroundTint="@color/finance_expense_light"
-                        android:src="@drawable/ic_finance_expense"
-                        android:scaleType="center"
-                        android:importantForAccessibility="no" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Expense"
-                        android:textSize="12sp"
-                        android:textColor="@color/finance_text_primary"
-                        android:gravity="center" />
-
-                </LinearLayout>
-
-                <!-- Transfer Button -->
-                <LinearLayout
-                    android:id="@+id/btnFinanceTransfer"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginEnd="4dp"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:background="@drawable/bg_finance_card"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="12dp">
-
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_finance_action_circle"
-                        android:backgroundTint="@color/finance_transfer_light"
-                        android:src="@drawable/ic_finance_transfer"
-                        android:scaleType="center"
-                        android:importantForAccessibility="no" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Transfer"
-                        android:textSize="12sp"
-                        android:textColor="@color/finance_text_primary"
-                        android:gravity="center" />
-
-                </LinearLayout>
-
-                <!-- More Button -->
-                <LinearLayout
-                    android:id="@+id/btnFinanceMore"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:background="@drawable/bg_finance_card"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="12dp">
-
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_finance_action_circle"
-                        android:backgroundTint="@color/finance_neutral_light"
-                        android:src="@drawable/ic_finance_more"
-                        android:scaleType="center"
-                        android:importantForAccessibility="no" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="More"
-                        android:textSize="12sp"
-                        android:textColor="@color/finance_text_primary"
-                        android:gravity="center" />
-
-                </LinearLayout>
-
-            </LinearLayout>
-
-            <!-- My Budget dashboard card -->
-            <LinearLayout
-                android:id="@+id/financeBudgetCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_finance_card"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <!-- Budget section header -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:baselineAligned="false">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="My Budget"
-                        android:textColor="@color/finance_text_primary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <androidx.appcompat.widget.AppCompatButton
-                        android:id="@+id/btnFinanceViewBudget"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minWidth="64dp"
-                        android:minHeight="48dp"
-                        android:background="?attr/selectableItemBackground"
-                        android:text="View"
-                        android:textAllCaps="false"
-                        android:textColor="#164E91"
-                        android:textSize="14sp" />
-
-                </LinearLayout>
-
-                <!-- Empty budget state -->
-                <LinearLayout
-                    android:id="@+id/financeBudgetEmptyState"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:visibility="visible">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="No active budget"
-                        android:textColor="@color/finance_text_primary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center"
-                        android:text="Set a budget to manage your spending."
-                        android:textColor="#64748B"
-                        android:textSize="13sp" />
-
-                    <androidx.appcompat.widget.AppCompatButton
-                        android:id="@+id/btnFinanceCreateBudget"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="16dp"
-                        android:backgroundTint="#164E91"
-                        android:text="+ Create Budget"
-                        android:textAllCaps="false"
-                        android:textColor="@android:color/white"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                </LinearLayout>
-
-                <!-- Active budget state -->
-                <LinearLayout
-                    android:id="@+id/financeBudgetActiveState"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:visibility="gone">
-
-                    <!-- Budget period -->
-                    <TextView
-                        android:id="@+id/tvFinanceBudgetPeriod"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="#64748B"
-                        android:textSize="13sp" />
-
-                    <!-- Remaining budget amount -->
-                    <TextView
-                        android:id="@+id/tvFinanceBudgetRemaining"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:textColor="@color/finance_text_primary"
-                        android:textSize="28sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvFinanceBudgetRemainingLabel"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Remaining Budget"
-                        android:textColor="#64748B"
-                        android:textSize="13sp" />
-
-                    <!-- Budget usage progress -->
-                    <ProgressBar
-                        android:id="@+id/progressFinanceBudgetUsage"
-                        style="?android:attr/progressBarStyleHorizontal"
-                        android:layout_width="match_parent"
-                        android:layout_height="8dp"
-                        android:layout_marginTop="16dp"
-                        android:max="100"
-                        android:progress="0"
-                        android:progressTint="#164E91"
-                        android:progressBackgroundTint="#E2E8F0"
-                        android:visibility="invisible" />
-
-                    <!-- Budget usage summary -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:baselineAligned="false">
-
-                        <TextView
-                            android:id="@+id/tvFinanceBudgetUsageSummary"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:textColor="#64748B"
-                            android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvFinanceBudgetUsagePercentage"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:textColor="@color/finance_text_primary"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                    </LinearLayout>
-
-                </LinearLayout>
-
-                <!-- Category-only budget state -->
-                <LinearLayout
-                    android:id="@+id/financeBudgetCategoryOnlyState"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:visibility="gone">
-
-                    <!-- Category budget period -->
-                    <TextView
-                        android:id="@+id/tvFinanceCategoryBudgetPeriod"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="#64748B"
-                        android:textSize="13sp" />
-
-                    <!-- Number of configured category budgets -->
-                    <TextView
-                        android:id="@+id/tvFinanceCategoryBudgetCount"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:textColor="@color/finance_text_primary"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
-
-                    <!-- Category budget status summary -->
-                    <LinearLayout
-                        android:id="@+id/financeCategoryBudgetStatusSummary"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <!-- Categories within budget -->
-                        <TextView
-                            android:id="@+id/tvFinanceCategoriesWithinBudget"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingTop="4dp"
-                            android:paddingBottom="4dp"
-                            android:textColor="#15803D"
-                            android:textSize="14sp" />
-
-                        <!-- Categories approaching budget limit -->
-                        <TextView
-                            android:id="@+id/tvFinanceCategoriesNearLimit"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingTop="4dp"
-                            android:paddingBottom="4dp"
-                            android:textColor="#D97706"
-                            android:textSize="14sp" />
-
-                        <!-- Categories reaching or exceeding budget limit -->
-                        <TextView
-                            android:id="@+id/tvFinanceCategoriesOverBudget"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingTop="4dp"
-                            android:paddingBottom="4dp"
-                            android:textColor="#DC2626"
-                            android:textSize="14sp" />
-
-                    </LinearLayout>
-
-                </LinearLayout>
-
-            </LinearLayout>
-
             <!-- Recent transactions -->
             <LinearLayout
+                android:id="@+id/financeRecentTransactionsCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -643,6 +318,18 @@
                     android:textColor="#64748B"
                     android:textSize="14sp" />
 
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnFinanceAddFirstTransaction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:text="+ Add First Transaction"
+                    android:textAllCaps="false"
+                    android:textColor="@color/finance_primary"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
                 <!-- Dynamic transaction list -->
                 <LinearLayout
                     android:id="@+id/financeRecentTransactionsList"
@@ -664,6 +351,14 @@
         android:layout_weight="1"
         android:visibility="gone" />
 
+    <!-- Account details page -->
+    <include
+        layout="@layout/view_finance_account_details"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
     <!-- Budget management page -->
     <include
         layout="@layout/view_finance_budget_management"
@@ -672,15 +367,63 @@
         android:layout_weight="1"
         android:visibility="gone" />
 
-    <!-- Fixed bottom navigation -->
-    <LinearLayout
-        android:id="@+id/financeBottomNavigation"
+    <!-- Scheduled budget details page -->
+    <include
+        layout="@layout/view_finance_scheduled_budget_details"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:orientation="horizontal"
-        android:background="@color/finance_surface"
-        android:gravity="center_vertical">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
 
-    </LinearLayout>
+    <!-- Recently Deleted page -->
+    <include
+        layout="@layout/view_finance_recently_deleted"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <!-- Budget History page -->
+    <include
+        android:id="@+id/financeBudgetHistoryPage"
+        layout="@layout/view_finance_budget_history"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <!-- Historical budget details page -->
+    <include
+        android:id="@+id/financeBudgetHistoryDetailsPage"
+        layout="@layout/view_finance_budget_history_details"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <!-- Analytics page -->
+    <include
+        android:id="@+id/financeAnalyticsPage"
+        layout="@layout/view_finance_analytics"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <!-- More page -->
+    <include
+        android:id="@+id/financeMorePage"
+        layout="@layout/view_finance_more"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <!-- Fixed bottom navigation -->
+    <include
+        android:id="@+id/financeBottomNavigation"
+        layout="@layout/view_finance_bottom_navigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
 
 </LinearLayout>

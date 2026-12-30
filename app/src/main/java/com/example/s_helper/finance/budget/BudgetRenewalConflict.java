@@ -88,9 +88,7 @@ public final class BudgetRenewalConflict {
 
         // Only open recurring budgets can generate future renewals
         if (!recurringBudget.isOpen()
-                || !recurringBudget.isRecurring()
-                || recurringBudget.getPeriodType()
-                == BudgetPlan.BudgetPeriodType.CUSTOM) {
+                || !recurringBudget.isRecurring()) {
 
             throw new IllegalArgumentException(
                     "An open recurring budget is required");

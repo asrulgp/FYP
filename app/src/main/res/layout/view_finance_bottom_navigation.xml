@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/finance_surface">
+
+    <!-- Navigation top divider -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E2E8F0"
+        android:importantForAccessibility="no" />
+
+    <!-- Navigation items container -->
+    <LinearLayout
+        android:id="@+id/financeNavigationItems"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="72dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:baselineAligned="false"
+        android:paddingStart="4dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="4dp">
+
+        <!-- Overview navigation item -->
+        <LinearLayout
+            android:id="@+id/btnFinanceNavOverview"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/finance_nav_overview">
+
+            <ImageView
+                android:id="@+id/ivFinanceNavOverview"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_finance_nav_indicator"
+                android:src="@drawable/ic_finance_nav_overview"
+                android:scaleType="center"
+                app:tint="@color/selector_finance_nav_color"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/tvFinanceNavOverview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/finance_nav_overview"
+                android:textColor="@color/selector_finance_nav_color"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- Budget navigation item -->
+        <LinearLayout
+            android:id="@+id/btnFinanceNavBudget"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/finance_nav_budget">
+
+            <ImageView
+                android:id="@+id/ivFinanceNavBudget"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_finance_nav_indicator"
+                android:src="@drawable/ic_finance_wallet"
+                android:scaleType="center"
+                app:tint="@color/selector_finance_nav_color"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/tvFinanceNavBudget"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/finance_nav_budget"
+                android:textColor="@color/selector_finance_nav_color"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- Quick Add transaction action -->
+        <LinearLayout
+            android:id="@+id/btnFinanceNavAdd"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/finance_nav_add_description">
+
+            <ImageView
+                android:id="@+id/ivFinanceNavAdd"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_finance_nav_add"
+                android:src="@drawable/ic_finance_nav_add"
+                android:scaleType="center"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/tvFinanceNavAdd"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/finance_nav_add"
+                android:textColor="#475569"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- Analytics navigation item -->
+        <LinearLayout
+            android:id="@+id/btnFinanceNavAnalytics"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/finance_nav_analytics">
+
+            <ImageView
+                android:id="@+id/ivFinanceNavAnalytics"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_finance_nav_indicator"
+                android:src="@drawable/ic_finance_nav_analytics"
+                android:scaleType="center"
+                app:tint="@color/selector_finance_nav_color"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/tvFinanceNavAnalytics"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/finance_nav_analytics"
+                android:textColor="@color/selector_finance_nav_color"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+        <!-- More navigation item -->
+        <LinearLayout
+            android:id="@+id/btnFinanceNavMore"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/finance_nav_more_description">
+
+            <ImageView
+                android:id="@+id/ivFinanceNavMore"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_finance_nav_indicator"
+                android:src="@drawable/ic_finance_more"
+                android:scaleType="center"
+                app:tint="@color/selector_finance_nav_color"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/tvFinanceNavMore"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/finance_nav_more"
+                android:textColor="@color/selector_finance_nav_color"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>

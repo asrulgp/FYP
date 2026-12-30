@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/financeScheduledBudgetDetailsPage"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/finance_background"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <!-- Page header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:gravity="center_vertical"
+        android:background="@color/finance_surface"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <ImageButton
+            android:id="@+id/btnFinanceScheduledDetailsBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_media_previous"
+            android:contentDescription="Back to budgets"
+            app:tint="@color/finance_text_primary" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Scheduled Budget"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnFinanceScheduledDetailsVisibility"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_finance_visibility_off"
+            android:contentDescription="Show financial amounts"
+            app:tint="@color/finance_text_primary" />
+
+    </LinearLayout>
+
+    <!-- Scrollable details -->
+    <ScrollView
+        android:id="@+id/financeScheduledDetailsScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Budget configuration card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_finance_card"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/tvFinanceScheduledDetailsPeriod"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    tools:text="Monthly Budget" />
+
+                <TextView
+                    android:id="@+id/tvFinanceScheduledDetailsDates"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="14sp"
+                    tools:text="1 Jan – 30 Jan 2027" />
+
+                <TextView
+                    android:id="@+id/tvFinanceScheduledDetailsStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/finance_primary"
+                    android:textSize="14sp"
+                    tools:text="Starts in 3 days" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="16dp"
+                    android:background="@color/finance_border"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Overall Budget"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceScheduledDetailsLimit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="28sp"
+                    android:textStyle="bold"
+                    tools:text="RM 800.00" />
+
+            </LinearLayout>
+
+            <!-- Category budget details -->
+            <LinearLayout
+                android:id="@+id/financeScheduledDetailsCategoriesCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_finance_card"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Category Budgets"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/financeScheduledDetailsCategoriesList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
+
+            </LinearLayout>
+
+            <!-- Edit budget action -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnFinanceScheduledDetailsEdit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:minHeight="48dp"
+                android:backgroundTint="@color/finance_primary"
+                android:text="Edit Budget"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white" />
+
+            <!-- Delete action, enabled in a later step -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnFinanceScheduledDetailsDelete"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:background="?attr/selectableItemBackground"
+                android:text="Delete Scheduled Budget"
+                android:textAllCaps="false"
+                android:textColor="@color/finance_expense"
+                android:visibility="gone" />
+
+        </LinearLayout>
+
+    </ScrollView>
+
+</LinearLayout>

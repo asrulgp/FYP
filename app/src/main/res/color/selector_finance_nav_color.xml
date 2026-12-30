@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Selected navigation destination -->
+    <item
+        android:state_selected="true"
+        android:color="#164E91" />
+
+    <!-- Unselected navigation destination -->
+    <item android:color="#475569" />
+
+</selector>

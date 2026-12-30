@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/financeAccountDetailsPage"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/finance_background">
+
+    <!-- Account details header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:baselineAligned="false"
+        android:background="@color/finance_surface"
+        android:paddingStart="8dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <!-- Back to Overview -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnFinanceAccountDetailsBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:gravity="center"
+            android:text="&#8592;"
+            android:textSize="26sp"
+            android:textColor="@color/finance_text_primary"
+            android:textAllCaps="false"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back to Overview" />
+
+        <!-- Selected account name -->
+        <TextView
+            android:id="@+id/tvFinanceAccountDetailsName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            tools:text="Maybank" />
+
+    </LinearLayout>
+
+    <!-- Scrollable account details -->
+    <ScrollView
+        android:id="@+id/financeAccountDetailsScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:scrollbars="none"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Current account balance card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAligned="false"
+                android:background="@drawable/bg_finance_balance"
+                android:padding="20dp">
+
+                <!-- Account balance information -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Current Balance"
+                        android:textColor="@color/finance_text_white"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvFinanceAccountDetailsBalance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="RM ••••••"
+                        android:textColor="@color/finance_text_white"
+                        android:textSize="30sp"
+                        android:textStyle="bold"
+                        tools:text="RM 850.00" />
+
+                </LinearLayout>
+
+                <!-- Shared financial privacy action -->
+                <ImageButton
+                    android:id="@+id/btnFinanceAccountDetailsVisibility"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="top"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_finance_visibility_off"
+                    android:scaleType="center"
+                    android:contentDescription="Show financial amounts" />
+
+            </LinearLayout>
+
+            <!-- Account transaction section -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_finance_card"
+                android:padding="16dp">
+
+                <!-- Section title -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Transactions"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <!-- Empty transaction state -->
+                <TextView
+                    android:id="@+id/tvFinanceAccountDetailsEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="12dp"
+                    android:text="No transactions yet"
+                    android:textColor="#475569"
+                    android:textSize="14sp"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                <!-- Selected account transaction list -->
+                <LinearLayout
+                    android:id="@+id/financeAccountDetailsTransactionsList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </ScrollView>
+
+</LinearLayout>

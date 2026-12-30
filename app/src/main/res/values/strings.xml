@@ -46,4 +46,15 @@
     <string name="finance_delete_dialog_warning">This action cannot be undone.</string>
     <string name="finance_delete_dialog_cancel">Cancel</string>
     <string name="finance_delete_dialog_confirm">Delete</string>
+
+    <!-- Financial Management Bottom Navigation -->
+    <string name="finance_nav_overview">Overview</string>
+    <string name="finance_nav_budget">Budget</string>
+    <string name="finance_nav_add">Add</string>
+    <string name="finance_nav_analytics">Analytics</string>
+    <string name="finance_nav_more">More</string>
+
+    <!-- Financial Management Navigation Accessibility -->
+    <string name="finance_nav_add_description">Add transaction</string>
+    <string name="finance_nav_more_description">More financial features</string>
 </resources>

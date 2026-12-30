@@ -7,11 +7,13 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.example.s_helper.finance.core.FinancialDateUtils;
+import com.example.s_helper.finance.core.FinancialValidator;
+
 public class BudgetPlan {
 
     // Supported budget period types
     public enum BudgetPeriodType {
-        DAILY,
         WEEKLY,
         MONTHLY,
         CUSTOM
@@ -32,7 +34,6 @@ public class BudgetPlan {
     }
 
     // Default spending alert thresholds
-    public static final int DEFAULT_FIRST_THRESHOLD = 50;
     public static final int DEFAULT_WARNING_THRESHOLD = 80;
     public static final int DEFAULT_CRITICAL_THRESHOLD = 100;
 
@@ -54,7 +55,6 @@ public class BudgetPlan {
     private final boolean notificationsEnabled;
 
     // Customised spending alert thresholds
-    private final int firstThreshold;
     private final int warningThreshold;
     private final int criticalThreshold;
 
@@ -132,7 +132,6 @@ public class BudgetPlan {
                 archiveReason,
                 actualEndDate,
                 archivedAt,
-                DEFAULT_FIRST_THRESHOLD,
                 DEFAULT_WARNING_THRESHOLD,
                 DEFAULT_CRITICAL_THRESHOLD
         );
@@ -154,7 +153,6 @@ public class BudgetPlan {
             BudgetArchiveReason archiveReason,
             LocalDate actualEndDate,
             Long archivedAt,
-            int firstThreshold,
             int warningThreshold,
             int criticalThreshold
     ) {
@@ -174,7 +172,6 @@ public class BudgetPlan {
                 archiveReason,
                 actualEndDate,
                 archivedAt,
-                firstThreshold,
                 warningThreshold,
                 criticalThreshold,
                 budgetId
@@ -197,7 +194,6 @@ public class BudgetPlan {
             BudgetArchiveReason archiveReason,
             LocalDate actualEndDate,
             Long archivedAt,
-            int firstThreshold,
             int warningThreshold,
             int criticalThreshold,
             String renewalSeriesId
@@ -230,18 +226,11 @@ public class BudgetPlan {
 
         // Calculate the inclusive budget period duration
         long durationDays =
-                java.time.temporal.ChronoUnit.DAYS.between(
-                        startDate, endDate) + 1L;
+                FinancialDateUtils.calculateInclusiveDays(
+                        startDate, endDate);
 
         // Validate duration according to the selected period type
         switch (periodType) {
-
-            case DAILY:
-                if (durationDays != 1L) {
-                    throw new IllegalArgumentException(
-                            "Daily budgets must have a duration of 1 day");
-                }
-                break;
 
             case WEEKLY:
                 if (durationDays != 7L) {
@@ -258,7 +247,10 @@ public class BudgetPlan {
                 break;
 
             case CUSTOM:
-                // Custom budgets support any valid inclusive date range
+                if (durationDays < 2L) {
+                    throw new IllegalArgumentException(
+                            "Custom budgets must have a minimum duration of 2 days");
+                }
                 break;
 
             default:
@@ -266,8 +258,11 @@ public class BudgetPlan {
                         "Unsupported budget period type");
         }
 
-        if (overallLimitSen != null && overallLimitSen <= 0) {
-            throw new IllegalArgumentException("Invalid overall budget limit");
+        if (overallLimitSen != null) {
+            FinancialValidator.validatePositiveAmount(
+                    overallLimitSen,
+                    "Invalid overall budget limit"
+            );
         }
 
         Map<String, Long> validatedLimits = new LinkedHashMap<>();
@@ -283,9 +278,15 @@ public class BudgetPlan {
                 throw new IllegalArgumentException("Invalid budget category");
             }
 
-            if (limit == null || limit <= 0) {
-                throw new IllegalArgumentException("Invalid category budget limit");
+            if (limit == null) {
+                throw new IllegalArgumentException(
+                        "Invalid category budget limit");
             }
+
+            FinancialValidator.validatePositiveAmount(
+                    limit,
+                    "Invalid category budget limit"
+            );
 
             totalCategoryLimitSen = Math.addExact(
                     totalCategoryLimitSen, limit);
@@ -307,23 +308,11 @@ public class BudgetPlan {
         this.categoryLimitsSen =
                 Collections.unmodifiableMap(validatedLimits);
 
-        // Validate renewal settings according to the budget period
-        if (periodType == BudgetPeriodType.DAILY && !recurring) {
-            throw new IllegalArgumentException(
-                    "Daily budgets must renew automatically");
-        }
-
-        if (periodType == BudgetPeriodType.CUSTOM && recurring) {
-            throw new IllegalArgumentException(
-                    "Custom budgets cannot renew automatically");
-        }
-
         this.recurring = recurring;
         this.notificationsEnabled = notificationsEnabled;
 
         // Validate spending alert threshold boundaries
-        if (firstThreshold < 1 || firstThreshold > 100
-                || warningThreshold < 1 || warningThreshold > 100
+        if (warningThreshold < 1 || warningThreshold > 100
                 || criticalThreshold < 1 || criticalThreshold > 100) {
 
             throw new IllegalArgumentException(
@@ -331,15 +320,13 @@ public class BudgetPlan {
         }
 
         // Validate the ascending threshold sequence
-        if (firstThreshold >= warningThreshold
-                || warningThreshold >= criticalThreshold) {
+        if (warningThreshold >= criticalThreshold) {
 
             throw new IllegalArgumentException(
-                    "Alert thresholds must be in strictly ascending order");
+                    "Warning threshold must be lower than critical threshold");
         }
 
         // Initialize spending alert thresholds
-        this.firstThreshold = firstThreshold;
         this.warningThreshold = warningThreshold;
         this.criticalThreshold = criticalThreshold;
 
@@ -379,8 +366,11 @@ public class BudgetPlan {
                         "Archived budgets require complete archive information");
             }
 
-            if (actualEndDate.isBefore(startDate)
-                    || actualEndDate.isAfter(endDate)) {
+            if (!FinancialDateUtils.isDateWithinRange(
+                    actualEndDate,
+                    startDate,
+                    endDate
+            )) {
                 throw new IllegalArgumentException(
                         "Actual end date must be within the budget period");
             }
@@ -428,7 +418,6 @@ public class BudgetPlan {
                 endDate,
                 recurring,
                 notificationsEnabled,
-                DEFAULT_FIRST_THRESHOLD,
                 DEFAULT_WARNING_THRESHOLD,
                 DEFAULT_CRITICAL_THRESHOLD
         );
@@ -443,7 +432,6 @@ public class BudgetPlan {
             LocalDate endDate,
             boolean recurring,
             boolean notificationsEnabled,
-            int firstThreshold,
             int warningThreshold,
             int criticalThreshold
     ) {
@@ -461,15 +449,6 @@ public class BudgetPlan {
                     "Invalid budget date range");
         }
 
-        // Restrict new daily budgets to the current local date
-        if (periodType == BudgetPeriodType.DAILY
-                && (!startDate.equals(today)
-                || !endDate.equals(today))) {
-
-            throw new IllegalArgumentException(
-                    "Daily budgets must start and end today");
-        }
-
         // Reject a budget period that has already ended
         if (endDate.isBefore(today)) {
             throw new IllegalArgumentException(
@@ -481,7 +460,6 @@ public class BudgetPlan {
                 startDate.isAfter(today)
                         ? BudgetStatus.SCHEDULED
                         : BudgetStatus.ACTIVE;
-
 
         // Generate lifecycle timestamps
         long currentTime = System.currentTimeMillis();
@@ -504,7 +482,6 @@ public class BudgetPlan {
                 null,
                 null,
                 null,
-                firstThreshold,
                 warningThreshold,
                 criticalThreshold,
                 budgetId
@@ -531,8 +508,6 @@ public class BudgetPlan {
                 || previousBudget.getArchiveReason()
                 != BudgetArchiveReason.EXPIRED
                 || !previousBudget.isRecurring()
-                || previousBudget.getPeriodType()
-                == BudgetPeriodType.CUSTOM
                 || !previousBudget.hasPeriodEnded(currentDate)) {
 
             throw new IllegalStateException(
@@ -573,7 +548,6 @@ public class BudgetPlan {
                 null,
                 null,
                 null,
-                previousBudget.getFirstThreshold(),
                 previousBudget.getWarningThreshold(),
                 previousBudget.getCriticalThreshold(),
                 previousBudget.getRenewalSeriesId()
@@ -622,10 +596,6 @@ public class BudgetPlan {
     }
 
     // Return spending alert thresholds
-    public int getFirstThreshold() {
-        return firstThreshold;
-    }
-
     public int getWarningThreshold() {
         return warningThreshold;
     }
@@ -730,20 +700,19 @@ public class BudgetPlan {
 
         return isActive()
                 && recurring
-                && periodType != BudgetPeriodType.CUSTOM
                 && hasPeriodEnded(currentDate);
     }
 
     // Return the inclusive duration of the original budget period
     public long getPeriodDurationDays() {
-        return java.time.temporal.ChronoUnit.DAYS.between(
-                startDate, endDate) + 1L;
+        return FinancialDateUtils.calculateInclusiveDays(
+                startDate, endDate);
     }
 
     // Calculate the start date of the next renewal period
     public LocalDate getNextRenewalStartDate() {
 
-        if (!recurring || periodType == BudgetPeriodType.CUSTOM) {
+        if (!recurring) {
             throw new IllegalStateException(
                     "This budget does not support automatic renewal");
         }
@@ -756,8 +725,10 @@ public class BudgetPlan {
 
         LocalDate nextStartDate = getNextRenewalStartDate();
 
-        return nextStartDate.plusDays(
-                getPeriodDurationDays() - 1L);
+        return FinancialDateUtils.calculatePeriodEndDate(
+                nextStartDate,
+                getPeriodDurationDays()
+        );
     }
 
     // Check whether a scheduled budget is ready for activation
@@ -767,8 +738,11 @@ public class BudgetPlan {
                 currentDate, "Current date is required");
 
         return isScheduled()
-                && !currentDate.isBefore(startDate)
-                && !currentDate.isAfter(endDate);
+                && FinancialDateUtils.isDateWithinRange(
+                currentDate,
+                startDate,
+                endDate
+        );
     }
 
     // Check whether an entire scheduled budget period was missed
@@ -821,7 +795,6 @@ public class BudgetPlan {
                 null,
                 null,
                 null,
-                firstThreshold,
                 warningThreshold,
                 criticalThreshold,
                 renewalSeriesId
@@ -863,7 +836,6 @@ public class BudgetPlan {
                 null,
                 null,
                 null,
-                firstThreshold,
                 warningThreshold,
                 criticalThreshold,
                 renewalSeriesId
@@ -910,8 +882,11 @@ public class BudgetPlan {
                 currentDate, "Current date is required");
 
         // Ensure the actual end date is within the original budget period
-        if (actualEndDate.isBefore(startDate)
-                || actualEndDate.isAfter(endDate)) {
+        if (!FinancialDateUtils.isDateWithinRange(
+                actualEndDate,
+                startDate,
+                endDate
+        )) {
 
             throw new IllegalArgumentException(
                     "Actual end date must be within the original budget period");
@@ -954,7 +929,6 @@ public class BudgetPlan {
                 reason,
                 actualEndDate,
                 currentTime,
-                firstThreshold,
                 warningThreshold,
                 criticalThreshold,
                 renewalSeriesId
@@ -963,7 +937,6 @@ public class BudgetPlan {
 
     // Update spending alert thresholds while preserving budget configuration
     public BudgetPlan withUpdatedThresholds(
-            int newFirstThreshold,
             int newWarningThreshold,
             int newCriticalThreshold
     ) {
@@ -990,7 +963,6 @@ public class BudgetPlan {
                 null,
                 null,
                 null,
-                newFirstThreshold,
                 newWarningThreshold,
                 newCriticalThreshold,
                 renewalSeriesId
@@ -1023,7 +995,6 @@ public class BudgetPlan {
                 null,
                 null,
                 null,
-                firstThreshold,
                 warningThreshold,
                 criticalThreshold,
                 renewalSeriesId

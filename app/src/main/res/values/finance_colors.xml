@@ -15,6 +15,9 @@
     <!-- Transaction colours -->
     <color name="finance_income">#16805B</color>
     <color name="finance_expense">#C04D4D</color>
+
+    <!-- Budget warning status -->
+    <color name="finance_budget_warning">#B45309</color>
     <color name="finance_transfer">#2866A8</color>
 
     <!-- Soft background colours -->

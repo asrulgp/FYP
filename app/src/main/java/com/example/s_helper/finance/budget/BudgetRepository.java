@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.example.s_helper.finance.core.FinancialDateUtils;
+
 public class BudgetRepository {
 
     // Shared repository instance for the current application process
@@ -17,6 +19,14 @@ public class BudgetRepository {
 
     // Store all active, scheduled and archived budget plans
     private final Map<String, BudgetPlan> budgetPlans =
+            new LinkedHashMap<>();
+
+    // Store recoverable deleted budget plans
+    private final Map<String, BudgetPlan> deletedBudgetPlans =
+            new LinkedHashMap<>();
+
+    // Store deletion timestamps for recovery management
+    private final Map<String, Long> budgetDeletionTimestamps =
             new LinkedHashMap<>();
 
     // Store renewal stop rules grouped by blocking budget identity
@@ -48,6 +58,22 @@ public class BudgetRepository {
                 budgetId, "Budget ID is required");
 
         return budgetPlans.containsKey(budgetId);
+    }
+
+    // Retrieve a read-only snapshot of deleted budget plans
+    public List<BudgetPlan> getDeletedBudgets() {
+
+        return Collections.unmodifiableList(
+                new ArrayList<>(deletedBudgetPlans.values()));
+    }
+
+    // Retrieve the deletion timestamp of a budget
+    public Long getBudgetDeletionTimestamp(String budgetId) {
+
+        Objects.requireNonNull(
+                budgetId, "Budget ID is required");
+
+        return budgetDeletionTimestamps.get(budgetId);
     }
 
     // Retrieve a read-only snapshot of all budget plans
@@ -275,6 +301,16 @@ public class BudgetRepository {
             String renewalSeriesId
     ) {
 
+        return findEarliestRenewalStopRule(
+                renewalSeriesId, null);
+    }
+
+    // Retrieve the earliest stop rule with optional budget exclusion
+    private BudgetRenewalStopRule findEarliestRenewalStopRule(
+            String renewalSeriesId,
+            String excludedBlockingBudgetId
+    ) {
+
         Objects.requireNonNull(
                 renewalSeriesId,
                 "Renewal series ID is required");
@@ -286,6 +322,13 @@ public class BudgetRepository {
 
             for (BudgetRenewalStopRule stopRule : rules) {
 
+                // Exclude rules belonging to the specified blocking budget
+                if (excludedBlockingBudgetId != null
+                        && excludedBlockingBudgetId.equals(
+                        stopRule.getBlockingBudgetId())) {
+                    continue;
+                }
+
                 if (!stopRule.appliesToSeries(renewalSeriesId)) {
                     continue;
                 }
@@ -293,7 +336,6 @@ public class BudgetRepository {
                 if (earliestRule == null
                         || stopRule.getBlockedRenewalStartDate().isBefore(
                         earliestRule.getBlockedRenewalStartDate())) {
-
                     earliestRule = stopRule;
                 }
             }
@@ -319,6 +361,107 @@ public class BudgetRepository {
                 && stopRule.blocksRenewal(
                 renewalSeriesId,
                 proposedRenewalStartDate);
+    }
+
+    // Determine whether a renewal stop rule can be safely released
+    private boolean canReleaseRenewalStopRule(
+            BudgetRenewalStopRule stopRule,
+            String excludedBlockingBudgetId,
+            LocalDate today
+    ) {
+
+        LocalDate recoveryStartDate =
+                stopRule.getBlockedRenewalStartDate();
+
+        // Never automatically resume a renewal that has already stopped
+        if (!recoveryStartDate.isAfter(today)) {
+            return false;
+        }
+
+        BudgetPlan recurringBudget = null;
+
+        // Find the remaining open budget belonging to the renewal series
+        for (BudgetPlan budget : getOpenBudgets()) {
+
+            if (!excludedBlockingBudgetId.equals(budget.getBudgetId())
+                    && stopRule.appliesToSeries(budget.getRenewalSeriesId())
+                    && budget.isRecurring()
+                    && !budget.hasPeriodEnded(today)) {
+
+                recurringBudget = budget;
+                break;
+            }
+        }
+
+        // Do not revive an ended or unavailable budget
+        if (recurringBudget == null) {
+            return false;
+        }
+
+        // Identify any remaining renewal stop rule
+        BudgetRenewalStopRule remainingRule =
+                findEarliestRenewalStopRule(
+                        stopRule.getRenewalSeriesId(),
+                        excludedBlockingBudgetId);
+
+        // No additional renewal will occur if an earlier stop remains
+        if (remainingRule != null
+                && !remainingRule.getBlockedRenewalStartDate()
+                .isAfter(recoveryStartDate)) {
+
+            return true;
+        }
+
+        LocalDate recoveryEndDate = remainingRule == null
+                ? LocalDate.MAX
+                : remainingRule.getBlockedRenewalStartDate().minusDays(1);
+
+        // Check existing budget periods and potential future renewals
+        for (BudgetPlan budget : getOpenBudgets()) {
+
+            if (excludedBlockingBudgetId.equals(budget.getBudgetId())
+                    || recurringBudget.getBudgetId()
+                    .equals(budget.getBudgetId())) {
+                continue;
+            }
+
+            if (doDateRangesOverlap(
+                    recoveryStartDate,
+                    recoveryEndDate,
+                    budget.getStartDate(),
+                    budget.getEndDate())) {
+
+                return false;
+            }
+
+            if (budget.isRecurring()) {
+
+                LocalDate otherRenewalStart =
+                        budget.getNextRenewalStartDate();
+
+                BudgetRenewalStopRule otherStopRule =
+                        findEarliestRenewalStopRule(
+                                budget.getRenewalSeriesId(),
+                                excludedBlockingBudgetId);
+
+                LocalDate otherRenewalEnd = otherStopRule == null
+                        ? LocalDate.MAX
+                        : otherStopRule.getBlockedRenewalStartDate()
+                        .minusDays(1);
+
+                if (!otherRenewalEnd.isBefore(otherRenewalStart)
+                        && doDateRangesOverlap(
+                        recoveryStartDate,
+                        recoveryEndDate,
+                        otherRenewalStart,
+                        otherRenewalEnd)) {
+
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     // Remove the stop rule associated with a blocking budget
@@ -390,6 +533,14 @@ public class BudgetRepository {
 
         // Validate the proposed budget
         validateNewBudget(proposedBudget);
+
+        return findBudgetCreationRenewalConflicts(proposedBudget);
+    }
+
+    // Reuse renewal conflict detection for validated budget operations
+    private List<BudgetRenewalConflict> findBudgetCreationRenewalConflicts(
+            BudgetPlan proposedBudget
+    ) {
 
         List<BudgetRenewalConflict> renewalConflicts =
                 new ArrayList<>();
@@ -608,15 +759,6 @@ public class BudgetRepository {
                     "The budget period has already expired");
         }
 
-        // Daily budgets must belong to the current date
-        if (budgetPlan.getPeriodType()
-                == BudgetPlan.BudgetPeriodType.DAILY
-                && !budgetPlan.getStartDate().equals(today)) {
-
-            throw new IllegalArgumentException(
-                    "A daily budget must start today");
-        }
-
         // Determine the expected status using the current date
         BudgetPlan.BudgetStatus expectedStatus =
                 budgetPlan.getStartDate().isAfter(today)
@@ -630,9 +772,11 @@ public class BudgetRepository {
                     "The budget status has changed. Please review the budget again");
         }
 
-        // Prevent duplicate budget identities
-        if (budgetPlans.containsKey(
-                budgetPlan.getBudgetId())) {
+        // Prevent duplicate budget identities across all storage
+        if (budgetPlans.containsKey(budgetPlan.getBudgetId())
+                || deletedBudgetPlans.containsKey(budgetPlan.getBudgetId())
+                || budgetDeletionTimestamps.containsKey(budgetPlan.getBudgetId())
+                || renewalStopRules.containsKey(budgetPlan.getBudgetId())) {
 
             throw new IllegalStateException(
                     "A budget with this ID already exists");
@@ -643,6 +787,147 @@ public class BudgetRepository {
 
         // Ensure only one budget is active at a time
         validateSingleActiveBudget(budgetPlan, null);
+    }
+
+    // Retrieve an active budget that is still editable
+    private BudgetPlan requireEditableActiveBudget(String budgetId) {
+
+        BudgetPlan existingBudget = getBudgetById(budgetId);
+
+        if (existingBudget == null || !existingBudget.isActive()) {
+            throw new IllegalStateException(
+                    "An active budget is required");
+        }
+
+        LocalDate today = LocalDate.now();
+
+        if (today.isBefore(existingBudget.getStartDate())
+                || existingBudget.hasPeriodEnded(today)) {
+
+            throw new IllegalStateException(
+                    "This budget is no longer editable.");
+        }
+
+        return existingBudget;
+    }
+
+    // Manually end and archive an active budget
+    public void endActiveBudget(String budgetId) {
+
+        BudgetPlan activeBudget =
+                requireEditableActiveBudget(budgetId);
+
+        LocalDate today = LocalDate.now();
+
+        // Preserve the budget with its actual ending date
+        BudgetPlan archivedBudget = activeBudget.archive(
+                BudgetPlan.BudgetArchiveReason.ENDED_MANUALLY,
+                today,
+                today
+        );
+
+        // Save the validated archived budget
+        updateBudget(archivedBudget);
+    }
+
+    // Update the overall limit of an active budget
+    public void updateActiveBudgetOverallLimit(
+            String budgetId,
+            long newOverallLimitSen
+    ) {
+
+        BudgetPlan existingBudget =
+                requireEditableActiveBudget(budgetId);
+
+        BudgetPlan updatedBudget = existingBudget.withUpdatedLimits(
+                newOverallLimitSen,
+                existingBudget.getCategoryLimitsSen()
+        );
+
+        updateBudget(updatedBudget);
+    }
+
+    // Update the category limits of an active budget
+    public void updateActiveBudgetCategoryLimits(
+            String budgetId,
+            Map<String, Long> expectedCategoryLimits,
+            Map<String, Long> newCategoryLimits
+    ) {
+
+        Objects.requireNonNull(
+                expectedCategoryLimits,
+                "Original category limits are required");
+
+        Objects.requireNonNull(
+                newCategoryLimits,
+                "Updated category limits are required");
+
+        BudgetPlan existingBudget =
+                requireEditableActiveBudget(budgetId);
+
+        // Prevent overwriting category changes made elsewhere
+        if (!existingBudget.getCategoryLimitsSen()
+                .equals(expectedCategoryLimits)) {
+
+            throw new IllegalStateException(
+                    "Category budgets have changed. Please reopen the editor.");
+        }
+
+        // Preserve the overall budget limit
+        BudgetPlan updatedBudget = existingBudget.withUpdatedLimits(
+                existingBudget.getOverallLimitSen(),
+                newCategoryLimits
+        );
+
+        // Save only after all model validations succeed
+        updateBudget(updatedBudget);
+    }
+
+    // Update the limits of a budget that has not started
+    public void updateScheduledBudgetLimits(
+            String budgetId,
+            Long expectedOverallLimitSen,
+            Map<String, Long> expectedCategoryLimits,
+            Long newOverallLimitSen,
+            Map<String, Long> newCategoryLimits
+    ) {
+
+        BudgetPlan existingBudget = getBudgetById(budgetId);
+
+        // Ensure the budget exists and is scheduled
+        if (existingBudget == null
+                || !existingBudget.isScheduled()) {
+
+            throw new IllegalStateException(
+                    "A scheduled budget is required.");
+        }
+
+        // Prevent editing through an outdated scheduled budget state
+        if (!existingBudget.getStartDate().isAfter(LocalDate.now())) {
+
+            throw new IllegalStateException(
+                    "This scheduled budget is no longer editable.");
+        }
+
+        // Prevent overwriting changes made elsewhere
+        if (!Objects.equals(
+                existingBudget.getOverallLimitSen(),
+                expectedOverallLimitSen)
+                || !existingBudget.getCategoryLimitsSen()
+                .equals(expectedCategoryLimits)) {
+
+            throw new IllegalStateException(
+                    "Budget limits have changed. Please reopen the editor.");
+        }
+
+        // Preserve the original budget configuration
+        BudgetPlan updatedBudget = existingBudget.withUpdatedLimits(
+                newOverallLimitSen,
+                newCategoryLimits
+        );
+
+        // Save the validated budget
+        updateBudget(updatedBudget);
     }
 
     // Update an existing budget plan in the repository
@@ -680,6 +965,369 @@ public class BudgetRepository {
 
         // Replace the existing budget with its updated version
         budgetPlans.put(budgetId, updatedBudgetPlan);
+    }
+
+    // Retrieve the earliest expired open budget
+    private BudgetPlan findEarliestExpiredOpenBudget(
+            Map<String, BudgetPlan> workingPlans,
+            LocalDate currentDate
+    ) {
+
+        BudgetPlan earliestBudget = null;
+
+        for (BudgetPlan budget : workingPlans.values()) {
+
+            if (!budget.isOpen()
+                    || !budget.hasPeriodEnded(currentDate)) {
+                continue;
+            }
+
+            if (earliestBudget == null
+                    || budget.getEndDate().isBefore(
+                    earliestBudget.getEndDate())) {
+
+                earliestBudget = budget;
+            }
+        }
+
+        return earliestBudget;
+    }
+
+    // Determine whether an expired archived budget can renew
+    private boolean canRenewArchivedBudget(
+            BudgetPlan archivedBudget,
+            LocalDate currentDate
+    ) {
+
+        if (!archivedBudget.isArchived()
+                || archivedBudget.getArchiveReason()
+                != BudgetPlan.BudgetArchiveReason.EXPIRED
+                || !archivedBudget.isRecurring()
+                || !archivedBudget.hasPeriodEnded(currentDate)) {
+
+            return false;
+        }
+
+        return !isRenewalBlocked(
+                archivedBudget.getRenewalSeriesId(),
+                archivedBudget.getNextRenewalStartDate());
+    }
+
+    // Process budget lifecycle changes for the supplied date
+    public void processBudgetLifecycle(LocalDate currentDate) {
+
+        Objects.requireNonNull(
+                currentDate, "Current date is required");
+
+        // Prepare a working copy before changing repository storage
+        Map<String, BudgetPlan> workingPlans =
+                new LinkedHashMap<>(budgetPlans);
+
+        // Process expired budgets in chronological order
+        BudgetPlan expiredBudget;
+
+        while ((expiredBudget = findEarliestExpiredOpenBudget(
+                workingPlans, currentDate)) != null) {
+
+            // Archive the expired budget
+            BudgetPlan archivedBudget = expiredBudget.archive(
+                    BudgetPlan.BudgetArchiveReason.EXPIRED,
+                    expiredBudget.getEndDate(),
+                    currentDate);
+
+            workingPlans.put(
+                    archivedBudget.getBudgetId(),
+                    archivedBudget);
+
+            // Skip renewal when disabled or blocked
+            if (!canRenewArchivedBudget(
+                    archivedBudget, currentDate)) {
+                continue;
+            }
+
+            // Generate the next budget cycle
+            BudgetPlan renewedBudget = BudgetPlan.createRenewal(
+                    archivedBudget, currentDate);
+
+            String renewedId = renewedBudget.getBudgetId();
+
+            // Prevent duplicate budget identities
+            if (workingPlans.containsKey(renewedId)
+                    || deletedBudgetPlans.containsKey(renewedId)
+                    || budgetDeletionTimestamps.containsKey(renewedId)
+                    || renewalStopRules.containsKey(renewedId)) {
+
+                throw new IllegalStateException(
+                        "Duplicate renewed budget ID");
+            }
+
+            // Prevent overlapping budget periods
+            for (BudgetPlan existingBudget : workingPlans.values()) {
+
+                if (doDateRangesOverlap(
+                        renewedBudget.getStartDate(),
+                        renewedBudget.getEndDate(),
+                        existingBudget.getStartDate(),
+                        existingBudget.getEffectiveEndDate())) {
+
+                    throw new IllegalStateException(
+                            "The renewed budget overlaps with an existing budget");
+                }
+            }
+
+            // Register the validated renewal in the working copy
+            workingPlans.put(renewedId, renewedBudget);
+        }
+
+        // Activate scheduled budgets that have reached their start date
+        for (Map.Entry<String, BudgetPlan> entry :
+                workingPlans.entrySet()) {
+
+            BudgetPlan budget = entry.getValue();
+
+            if (budget.isReadyForActivation(currentDate)) {
+
+                entry.setValue(budget.activate(currentDate));
+            }
+        }
+
+        // Ensure only one active budget exists
+        int activeCount = 0;
+
+        for (BudgetPlan budget : workingPlans.values()) {
+
+            if (budget.isActive()) {
+                activeCount++;
+
+                if (activeCount > 1) {
+
+                    throw new IllegalStateException(
+                            "Only one active budget is allowed at a time");
+                }
+            }
+        }
+
+        // Commit only after all lifecycle changes pass validation
+        budgetPlans.putAll(workingPlans);
+    }
+
+    // Move a scheduled budget into recently deleted storage
+    public void deleteScheduledBudget(String budgetId) {
+
+        BudgetPlan budget = getBudgetById(budgetId);
+
+        // Ensure the budget exists and has not started
+        if (budget == null
+                || !budget.isScheduled()
+                || !budget.getStartDate().isAfter(LocalDate.now())) {
+
+            throw new IllegalStateException(
+                    "Only budgets that have not started can be deleted here.");
+        }
+
+        // Prevent duplicate deletion records
+        if (deletedBudgetPlans.containsKey(budgetId)
+                || budgetDeletionTimestamps.containsKey(budgetId)) {
+
+            throw new IllegalStateException(
+                    "This budget already has a deletion record.");
+        }
+
+        // Identify renewal stop rules affected by this deletion
+        List<BudgetRenewalStopRule> affectedRules =
+                renewalStopRules.get(budgetId);
+
+        List<BudgetRenewalStopRule> releasableRules =
+                new ArrayList<>();
+
+        LocalDate today = LocalDate.now();
+
+        // Validate all potential renewal recoveries before changing storage
+        if (affectedRules != null) {
+
+            for (BudgetRenewalStopRule stopRule : affectedRules) {
+
+                if (canReleaseRenewalStopRule(
+                        stopRule, budgetId, today)) {
+
+                    releasableRules.add(stopRule);
+                }
+            }
+        }
+
+        // Preserve the original budget and deletion timestamp
+        deletedBudgetPlans.put(budgetId, budget);
+
+        budgetDeletionTimestamps.put(
+                budgetId, System.currentTimeMillis());
+
+        // Remove the budget from normal budget management
+        removeBudget(budgetId);
+
+        // Release only renewal rules that have passed conflict validation
+        for (BudgetRenewalStopRule stopRule : releasableRules) {
+
+            removeRegisteredRenewalStopRule(stopRule);
+        }
+
+        // Recheck previously retained rules after another budget is deleted
+        for (String blockingBudgetId :
+                new ArrayList<>(renewalStopRules.keySet())) {
+
+            // Only reconsider rules belonging to deleted budgets
+            if (budgetPlans.containsKey(blockingBudgetId)
+                    || budgetId.equals(blockingBudgetId)) {
+                continue;
+            }
+
+            List<BudgetRenewalStopRule> retainedRules =
+                    renewalStopRules.get(blockingBudgetId);
+
+            if (retainedRules == null) {
+                continue;
+            }
+
+            for (BudgetRenewalStopRule stopRule :
+                    new ArrayList<>(retainedRules)) {
+
+                if (canReleaseRenewalStopRule(
+                        stopRule, blockingBudgetId, today)) {
+
+                    removeRegisteredRenewalStopRule(stopRule);
+                }
+            }
+        }
+    }
+    // Restore a deleted scheduled budget after validating its current state
+    public BudgetPlan restoreDeletedBudget(
+            String budgetId,
+            boolean confirmedActiveRestore
+    ) {
+
+        Objects.requireNonNull(
+                budgetId, "Budget ID is required");
+
+        BudgetPlan deletedBudget = deletedBudgetPlans.get(budgetId);
+
+        Long deletedAt = budgetDeletionTimestamps.get(budgetId);
+
+        // Ensure the deleted budget and timestamp are available
+        if (deletedBudget == null || deletedAt == null) {
+
+            throw new IllegalStateException(
+                    "The deleted budget is no longer available.");
+        }
+
+        // Validate the supported restoration type
+        if (!deletedBudget.isScheduled()) {
+
+            throw new IllegalStateException(
+                    "This budget cannot be restored here.");
+        }
+
+        // Enforce the 30-day recovery period
+        long currentTime = System.currentTimeMillis();
+
+        long retentionPeriodMillis =
+                30L * 24 * 60 * 60 * 1000;
+
+        if (deletedAt <= 0 || deletedAt > currentTime) {
+
+            throw new IllegalStateException(
+                    "Unable to verify the budget deletion date.");
+        }
+
+        if (currentTime - deletedAt >= retentionPeriodMillis) {
+
+            throw new IllegalStateException(
+                    "The 30-day recovery period has expired.");
+        }
+
+        // Prevent overwriting an existing budget
+        if (budgetPlans.containsKey(budgetId)) {
+
+            throw new IllegalStateException(
+                    "A budget with this ID already exists.");
+        }
+
+        LocalDate today = LocalDate.now();
+
+        // Prevent restoring a budget whose period has ended
+        if (deletedBudget.getEndDate().isBefore(today)) {
+
+            throw new IllegalStateException(
+                    "The original budget period has already ended.");
+        }
+
+        BudgetPlan restoredBudget = deletedBudget;
+
+        // Require confirmation before restoring as an active budget
+        if (!deletedBudget.getStartDate().isAfter(today)) {
+
+            if (!confirmedActiveRestore) {
+
+                throw new IllegalStateException(
+                        "Confirmation is required to restore an active budget.");
+            }
+
+            restoredBudget = deletedBudget.activate(today);
+        }
+
+        // Prevent overlapping periods or multiple active budgets
+        validateBudgetOverlap(restoredBudget, null);
+        validateSingleActiveBudget(restoredBudget, null);
+
+        // Prevent unconfirmed automatic renewal conflicts
+        if (!findBudgetCreationRenewalConflicts(
+                restoredBudget).isEmpty()) {
+
+            throw new IllegalStateException(
+                    "This budget conflicts with an automatic renewal.");
+        }
+
+        // Restore the validated budget
+        budgetPlans.put(budgetId, restoredBudget);
+
+        // Remove the corresponding recently deleted records
+        deletedBudgetPlans.remove(budgetId);
+        budgetDeletionTimestamps.remove(budgetId);
+
+        return restoredBudget;
+    }
+
+    // Remove deleted budgets whose recovery period has expired
+    public int purgeExpiredDeletedBudgets() {
+
+        long currentTime = System.currentTimeMillis();
+
+        long retentionPeriodMillis =
+                30L * 24 * 60 * 60 * 1000;
+
+        int purgedCount = 0;
+
+        for (String budgetId :
+                new ArrayList<>(budgetDeletionTimestamps.keySet())) {
+
+            Long deletedAt = budgetDeletionTimestamps.get(budgetId);
+
+            // Preserve records with missing or invalid timestamps
+            if (deletedAt == null
+                    || deletedAt <= 0
+                    || deletedAt > currentTime) {
+                continue;
+            }
+
+            // Remove records after the 30-day recovery period
+            if (currentTime - deletedAt >= retentionPeriodMillis) {
+
+                deletedBudgetPlans.remove(budgetId);
+                budgetDeletionTimestamps.remove(budgetId);
+
+                purgedCount++;
+            }
+        }
+
+        return purgedCount;
     }
 
     // Permanently remove a budget plan from the repository
@@ -833,8 +1481,12 @@ public class BudgetRepository {
         }
 
         // Detect overlap using inclusive start and end dates
-        return !firstEndDate.isBefore(secondStartDate)
-                && !secondEndDate.isBefore(firstStartDate);
+        return FinancialDateUtils.doDateRangesOverlap(
+                firstStartDate,
+                firstEndDate,
+                secondStartDate,
+                secondEndDate
+        );
     }
 
     // Retrieve overlapping budgets without excluding any budget
@@ -972,9 +1624,7 @@ public class BudgetRepository {
 
         // Only open recurring budgets support future renewal cycles
         if (!recurringBudget.isOpen()
-                || !recurringBudget.isRecurring()
-                || recurringBudget.getPeriodType()
-                == BudgetPlan.BudgetPeriodType.CUSTOM) {
+                || !recurringBudget.isRecurring()) {
 
             throw new IllegalArgumentException(
                     "An open recurring budget is required");
@@ -1029,8 +1679,9 @@ public class BudgetRepository {
                 recurringBudget.getPeriodDurationDays();
 
         // Calculate the inclusive renewal end date
-        return projectedStartDate.plusDays(
-                periodDurationDays - 1
+        return FinancialDateUtils.calculatePeriodEndDate(
+                projectedStartDate,
+                periodDurationDays
         );
     }
 
@@ -1058,9 +1709,7 @@ public class BudgetRepository {
 
         // Ignore budgets that cannot generate future renewals
         if (!recurringBudget.isOpen()
-                || !recurringBudget.isRecurring()
-                || recurringBudget.getPeriodType()
-                == BudgetPlan.BudgetPeriodType.CUSTOM) {
+                || !recurringBudget.isRecurring()) {
 
             return null;
         }

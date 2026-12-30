@@ -8,9 +8,12 @@
     android:gravity="center_vertical"
     android:baselineAligned="false"
     android:minHeight="56dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:background="?attr/selectableItemBackground"
     android:paddingTop="8dp"
     android:paddingBottom="8dp"
-    tools:background="@color/finance_primary">
+    tools:background="@color/finance_surface">
 
     <!-- Account type icon -->
     <ImageView
@@ -32,7 +35,7 @@
         android:layout_weight="1"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="8dp"
-        android:textColor="@color/finance_text_white"
+        android:textColor="@color/finance_text_primary"
         android:textSize="15sp"
         android:maxLines="2"
         android:ellipsize="end"
@@ -44,7 +47,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="end"
-        android:textColor="@color/finance_text_white"
+        android:textColor="@color/finance_text_primary"
         android:textSize="15sp"
         android:textStyle="bold"
         tools:text="RM ••••••" />

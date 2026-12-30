@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_finance_card"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Dialog title -->
+        <TextView
+            android:id="@+id/tvFinanceCategoryEditorTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:text="Edit Category Budget"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- Category label -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Category"
+            android:textColor="#475569"
+            android:textSize="14sp" />
+
+        <!-- Existing category name in edit mode -->
+        <TextView
+            android:id="@+id/tvFinanceCategoryEditorName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="16sp"
+            android:fontFamily="sans-serif-medium"
+            tools:text="Food &amp; Drinks" />
+
+        <!-- Category selection in add mode -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFinanceCategoryEditorSelect"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="Select Category"
+            android:textAllCaps="false"
+            android:textColor="@color/finance_primary"
+            android:visibility="gone"
+            app:cornerRadius="12dp"
+            app:strokeColor="@color/finance_border" />
+
+        <!-- Budget amount label -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:labelFor="@id/etFinanceCategoryEditorAmount"
+            android:text="Budget Limit"
+            android:textColor="#475569"
+            android:textSize="14sp" />
+
+        <!-- Budget amount input -->
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/financeCategoryEditorAmountLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:boxCornerRadiusTopStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxStrokeColor="@color/finance_primary"
+            app:hintEnabled="false"
+            app:errorEnabled="true"
+            app:prefixText="RM"
+            app:prefixTextColor="#475569">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etFinanceCategoryEditorAmount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:hint="0.00"
+                android:inputType="numberDecimal"
+                android:imeOptions="actionDone"
+                android:maxLines="1"
+                android:textColor="@color/finance_text_primary"
+                android:textSize="24sp"
+                tools:text="300.00" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Spending and remaining budget preview -->
+        <LinearLayout
+            android:id="@+id/financeCategoryEditorSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_finance_category_budget_row"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Current spending -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:text="Current Spending"
+                    android:textColor="#475569"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceCategoryEditorSpent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="14sp"
+                    android:fontFamily="sans-serif-medium"
+                    tools:text="RM 120.00" />
+
+            </LinearLayout>
+
+            <!-- Remaining budget -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvFinanceCategoryEditorRemainingLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:text="Remaining Budget"
+                    android:textColor="#475569"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceCategoryEditorRemaining"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/finance_primary"
+                    android:textSize="14sp"
+                    android:fontFamily="sans-serif-medium"
+                    tools:text="RM 180.00" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Contextual validation or allocation message -->
+        <TextView
+            android:id="@+id/tvFinanceCategoryEditorError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/finance_expense"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <!-- Dialog actions -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFinanceCategoryEditorCancel"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:minHeight="48dp"
+                android:text="Cancel"
+                android:textAllCaps="false"
+                android:textColor="@color/finance_primary"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/finance_primary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFinanceCategoryEditorSave"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:minHeight="48dp"
+                android:text="Save Changes"
+                android:textAllCaps="false"
+                android:textColor="@color/finance_text_white"
+                app:backgroundTint="@color/finance_primary"
+                app:cornerRadius="12dp" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</ScrollView>

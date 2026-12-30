@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <!-- Expandable account group header -->
+    <LinearLayout
+        android:id="@+id/btnFinanceAccountGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:baselineAligned="false"
+        android:clickable="true"
+        android:focusable="true"
+        android:background="?attr/selectableItemBackground"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <!-- Account group icon -->
+        <ImageView
+            android:id="@+id/ivFinanceAccountGroupIcon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_finance_action_circle"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:importantForAccessibility="no"
+            tools:backgroundTint="@color/finance_bank_light"
+            tools:src="@drawable/ic_finance_bank" />
+
+        <!-- Account group name -->
+        <TextView
+            android:id="@+id/tvFinanceAccountGroupName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="8dp"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="15sp"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="2"
+            android:ellipsize="end"
+            tools:text="Bank Accounts" />
+
+        <!-- Combined account group balance -->
+        <TextView
+            android:id="@+id/tvFinanceAccountGroupBalance"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            tools:text="RM 1,250.00" />
+
+        <!-- Expand and collapse indicator -->
+        <ImageView
+            android:id="@+id/ivFinanceAccountGroupExpand"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="8dp"
+            android:src="@drawable/ic_finance_expand"
+            app:tint="@color/finance_text_primary"
+            android:importantForAccessibility="no" />
+
+    </LinearLayout>
+
+    <!-- Individual accounts within the group -->
+    <LinearLayout
+        android:id="@+id/financeAccountGroupChildren"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:visibility="gone" />
+
+</LinearLayout>

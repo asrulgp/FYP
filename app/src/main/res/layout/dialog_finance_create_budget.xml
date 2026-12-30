@@ -35,16 +35,6 @@
                 android:textSize="22sp"
                 android:textStyle="bold" />
 
-            <!-- Dialog subtitle -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Plan your spending with confidence."
-                android:textColor="#475569"
-                android:textSize="13sp"
-                android:lineSpacingExtra="2dp" />
-
         </LinearLayout>
 
         <!-- Close dialog button -->
@@ -67,6 +57,42 @@
         android:layout_marginTop="12dp"
         android:background="#E2E8F0" />
 
+    <!-- Create Budget step indicator -->
+    <LinearLayout
+        android:id="@+id/financeCreateBudgetStepIndicator"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal"
+        android:baselineAligned="false">
+
+        <TextView
+            android:id="@+id/tvFinanceCreateBudgetStepOne"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:gravity="center"
+            android:padding="12dp"
+            android:text="1. Budget Period"
+            android:textColor="#164E91"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvFinanceCreateBudgetStepTwo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:padding="12dp"
+            android:text="2. Budget Details"
+            android:textColor="#64748B"
+            android:textSize="14sp" />
+
+    </LinearLayout>
+
     <!-- Scrollable Create Budget form -->
     <ScrollView
         android:id="@+id/financeCreateBudgetScrollView"
@@ -81,6 +107,13 @@
         <!-- Create Budget form content container -->
         <LinearLayout
             android:id="@+id/financeCreateBudgetContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+        <!-- Step 1: Budget Period -->
+        <LinearLayout
+            android:id="@+id/financeCreateBudgetStepOne"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
@@ -114,184 +147,130 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:orientation="vertical">
+                    android:orientation="horizontal"
+                    android:baselineAligned="false">
 
-                    <!-- First row: Daily and Weekly -->
+                    <!-- Weekly budget period card -->
                     <LinearLayout
-                        android:id="@+id/financeBudgetPeriodFirstRow"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-                        <!-- Daily budget period card -->
+                        android:id="@+id/cardFinanceBudgetWeekly"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:minHeight="100dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/bg_finance_budget_period_selector"
+                        android:foreground="@drawable/selector_finance_budget_checkmark"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="8dp">
 
-                        <LinearLayout
-                            android:id="@+id/cardFinanceBudgetDaily"
-                            android:layout_width="0dp"
-                            android:layout_height="100dp"
-                            android:layout_weight="1"
-                            android:layout_marginEnd="4dp"
-                            android:background="@drawable/bg_finance_budget_period_selector"
-                            android:foreground="@drawable/selector_finance_budget_checkmark"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:orientation="vertical"
-                            android:padding="12dp">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:src="@drawable/ic_finance_budget_weekly"
+                            android:importantForAccessibility="no"
+                            app:tint="#164E91" />
 
-                            <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:src="@drawable/ic_finance_budget_daily"
-                                android:importantForAccessibility="no"
-                                app:tint="#164E91" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Weekly"
+                            android:textColor="@color/finance_text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Daily"
-                                android:textColor="@color/finance_text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="1 day"
-                                android:textColor="#64748B"
-                                android:textSize="12sp" />
-
-                        </LinearLayout>
-
-                        <!-- Weekly budget period card -->
-                        <LinearLayout
-                            android:id="@+id/cardFinanceBudgetWeekly"
-                            android:layout_width="0dp"
-                            android:layout_height="100dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="4dp"
-                            android:background="@drawable/bg_finance_budget_period_selector"
-                            android:foreground="@drawable/selector_finance_budget_checkmark"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:orientation="vertical"
-                            android:padding="12dp">
-
-                            <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:src="@drawable/ic_finance_budget_weekly"
-                                android:importantForAccessibility="no"
-                                app:tint="#164E91" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Weekly"
-                                android:textColor="@color/finance_text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="7 days"
-                                android:textColor="#64748B"
-                                android:textSize="12sp" />
-
-                        </LinearLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="7 days"
+                            android:textColor="#64748B"
+                            android:textSize="12sp" />
 
                     </LinearLayout>
 
-                    <!-- Second row: Monthly and Custom -->
+                    <!-- Monthly budget period card -->
                     <LinearLayout
-                        android:id="@+id/financeBudgetPeriodSecondRow"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
+                        android:id="@+id/cardFinanceBudgetMonthly"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:minHeight="100dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/bg_finance_budget_period_selector"
+                        android:foreground="@drawable/selector_finance_budget_checkmark"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="8dp">
 
-                        <!-- Monthly budget period card -->
-                        <LinearLayout
-                            android:id="@+id/cardFinanceBudgetMonthly"
-                            android:layout_width="0dp"
-                            android:layout_height="100dp"
-                            android:layout_weight="1"
-                            android:layout_marginEnd="4dp"
-                            android:background="@drawable/bg_finance_budget_period_selector"
-                            android:foreground="@drawable/selector_finance_budget_checkmark"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:orientation="vertical"
-                            android:padding="12dp">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:src="@drawable/ic_finance_budget_monthly"
+                            android:importantForAccessibility="no"
+                            app:tint="#164E91" />
 
-                            <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:src="@drawable/ic_finance_budget_monthly"
-                                android:importantForAccessibility="no"
-                                app:tint="#164E91" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Monthly"
+                            android:textColor="@color/finance_text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Monthly"
-                                android:textColor="@color/finance_text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="30 days"
+                            android:textColor="#64748B"
+                            android:textSize="12sp" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="30 days"
-                                android:textColor="#64748B"
-                                android:textSize="12sp" />
+                    </LinearLayout>
 
-                        </LinearLayout>
+                    <!-- Custom budget period card -->
+                    <LinearLayout
+                        android:id="@+id/cardFinanceBudgetCustom"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:minHeight="100dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/bg_finance_budget_period_selector"
+                        android:foreground="@drawable/selector_finance_budget_checkmark"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="8dp">
 
-                        <!-- Custom budget period card -->
-                        <LinearLayout
-                            android:id="@+id/cardFinanceBudgetCustom"
-                            android:layout_width="0dp"
-                            android:layout_height="100dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="4dp"
-                            android:background="@drawable/bg_finance_budget_period_selector"
-                            android:foreground="@drawable/selector_finance_budget_checkmark"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:orientation="vertical"
-                            android:padding="12dp">
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:src="@drawable/ic_finance_budget_custom"
+                            android:importantForAccessibility="no"
+                            app:tint="#164E91" />
 
-                            <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:src="@drawable/ic_finance_budget_custom"
-                                android:importantForAccessibility="no"
-                                app:tint="#164E91" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Custom"
+                            android:textColor="@color/finance_text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Custom"
-                                android:textColor="@color/finance_text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Choose dates"
-                                android:textColor="#64748B"
-                                android:textSize="12sp" />
-
-                        </LinearLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Choose dates"
+                            android:textColor="#64748B"
+                            android:textSize="12sp" />
 
                     </LinearLayout>
 
@@ -467,7 +446,65 @@
                     android:lineSpacingExtra="2dp"
                     android:text="Automatically renew this budget when the current period ends."
                     android:textColor="#475569"
-                    android:textSize="13sp" />
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Step 2: Budget Details -->
+        <LinearLayout
+            android:id="@+id/financeCreateBudgetStepTwo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <!-- Selected budget period summary -->
+            <LinearLayout
+                android:id="@+id/financeCreateBudgetPeriodSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/bg_finance_category_budget_row"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvFinanceCreateBudgetPeriodSummaryTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/finance_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvFinanceCreateBudgetPeriodSummaryDates"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="#475569"
+                        android:textSize="13sp" />
+
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btnFinanceEditCreateBudgetPeriod"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@android:drawable/ic_menu_edit"
+                    android:scaleType="centerInside"
+                    android:contentDescription="Edit budget period"
+                    app:tint="#164E91" />
 
             </LinearLayout>
 
@@ -817,6 +854,33 @@
                     android:textColor="#475569"
                     android:textSize="13sp" />
 
+                <!-- Advanced settings toggle -->
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnFinanceBudgetAdvancedSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:minHeight="48dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="start|center_vertical"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="Advanced Settings"
+                    android:textAllCaps="false"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:drawableEnd="@android:drawable/arrow_down_float"
+                    app:drawableTint="#164E91" />
+
+                <!-- Collapsible advanced settings content -->
+                <LinearLayout
+                    android:id="@+id/financeCreateBudgetAdvancedContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
                 <!-- Budget alert thresholds -->
                 <LinearLayout
                     android:id="@+id/financeBudgetAlertThresholds"
@@ -844,82 +908,6 @@
                         android:textColor="#475569"
                         android:textSize="13sp" />
 
-                    <!-- First reminder -->
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="18dp"
-                        android:text="First Reminder"
-                        android:textColor="#164E91"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <!-- First reminder controls -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:baselineAligned="false">
-
-                        <androidx.appcompat.widget.AppCompatButton
-                            android:id="@+id/btnFinanceFirstThresholdMinus"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:background="@drawable/bg_finance_threshold_adjust_button"
-                            android:text="−"
-                            android:textColor="#164E91"
-                            android:textSize="22sp"
-                            android:gravity="center"
-                            android:padding="0dp"
-                            android:stateListAnimator="@null"
-                            android:contentDescription="Decrease first reminder" />
-
-                        <TextView
-                            android:id="@+id/tvFinanceFirstThresholdValue"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="50%"
-                            android:textColor="#164E91"
-                            android:textSize="20sp"
-                            android:textStyle="bold" />
-
-                        <androidx.appcompat.widget.AppCompatButton
-                            android:id="@+id/btnFinanceFirstThresholdPlus"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:background="@drawable/bg_finance_threshold_adjust_button"
-                            android:text="+"
-                            android:textColor="#164E91"
-                            android:textSize="22sp"
-                            android:gravity="center"
-                            android:padding="0dp"
-                            android:stateListAnimator="@null"
-                            android:contentDescription="Increase first reminder" />
-
-                    </LinearLayout>
-
-                    <!-- First reminder trigger amount -->
-                    <TextView
-                        android:id="@+id/tvFinanceFirstTriggerAmount"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center"
-                        android:textColor="#475569"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
-
-                    <!-- Divider -->
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="16dp"
-                        android:background="#E2E8F0" />
-
                     <!-- Warning reminder -->
                     <TextView
                         android:layout_width="match_parent"
@@ -944,7 +932,7 @@
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:background="@drawable/bg_finance_threshold_adjust_button"
-                            android:text="−"
+                            android:text="&#x2212;"
                             android:textColor="#164E91"
                             android:textSize="22sp"
                             android:gravity="center"
@@ -1020,7 +1008,7 @@
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:background="@drawable/bg_finance_threshold_adjust_button"
-                            android:text="−"
+                            android:text="&#x2212;"
                             android:textColor="#164E91"
                             android:textSize="22sp"
                             android:gravity="center"
@@ -1105,7 +1093,11 @@
                     android:textColor="#475569"
                     android:textSize="12sp" />
 
+                </LinearLayout>
+
             </LinearLayout>
+
+        </LinearLayout>
 
         </LinearLayout>
 
@@ -1139,16 +1131,16 @@
                 android:id="@+id/btnFinanceCancelCreateBudget"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="2"
+                android:layout_weight="1"
                 android:layout_marginEnd="6dp"
                 android:minHeight="52dp"
                 android:backgroundTint="#E2E8F0"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:text="Cancel"
                 android:textAllCaps="false"
                 android:textColor="#334155"
-                android:textSize="14sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
                 android:elevation="0dp" />
 
@@ -1157,7 +1149,7 @@
                 android:id="@+id/btnFinanceSaveBudget"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="3"
+                android:layout_weight="1"
                 android:layout_marginStart="6dp"
                 android:minHeight="52dp"
                 android:backgroundTint="#164E91"

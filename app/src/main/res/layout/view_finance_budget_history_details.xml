@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/financeBudgetHistoryDetailsPage"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/finance_background"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <!-- Page header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="8dp"
+        android:background="@color/finance_surface">
+
+        <ImageButton
+            android:id="@+id/btnFinanceHistoryDetailsBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_finance_chevron_right"
+            android:rotation="180"
+            android:contentDescription="Back to budget history"
+            app:tint="@color/finance_text_primary" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Budget Details"
+            android:textColor="@color/finance_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnFinanceHistoryDetailsVisibility"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_finance_visibility_off"
+            android:contentDescription="Show financial amounts"
+            app:tint="@color/finance_text_primary" />
+
+        <ImageButton
+            android:id="@+id/btnFinanceHistoryDetailsOptions"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_menu_more"
+            android:contentDescription="Budget options"
+            android:visibility="gone"
+            app:tint="@color/finance_text_primary" />
+
+    </LinearLayout>
+
+    <!-- Scrollable history details -->
+    <ScrollView
+        android:id="@+id/financeHistoryDetailsScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Historical budget summary -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_finance_card"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsPeriod"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    tools:text="Monthly Budget" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsDates"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="#475569"
+                    android:textSize="14sp"
+                    tools:text="1 – 30 Nov 2026" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="14sp"
+                    tools:text="Completed" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsDuration"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#475569"
+                    android:textSize="14sp"
+                    tools:text="30 days" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="16dp"
+                    android:background="@color/finance_border"
+                    android:importantForAccessibility="no" />
+
+                <!-- Budget outcome -->
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsOutcomeLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Budget Result"
+                    android:textColor="#475569"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsOutcome"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="RM ••••••"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="30sp"
+                    android:textStyle="bold"
+                    tools:text="RM 180.00" />
+
+                <!-- Budget usage -->
+                <LinearLayout
+                    android:id="@+id/financeHistoryDetailsProgressContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ProgressBar
+                        android:id="@+id/progressFinanceHistoryDetails"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="0dp"
+                        android:layout_height="8dp"
+                        android:layout_weight="1"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressTint="@color/finance_primary"
+                        android:progressBackgroundTint="@color/finance_border"
+                        android:importantForAccessibility="no"
+                        tools:progress="77" />
+
+                    <TextView
+                        android:id="@+id/tvFinanceHistoryDetailsPercentage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:textColor="@color/finance_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        tools:text="77.5%" />
+
+                </LinearLayout>
+
+                <!-- Budget limit -->
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsLimitLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Total Budget"
+                    android:textColor="#475569"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsLimit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="RM ••••••"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="18sp"
+                    android:fontFamily="sans-serif-medium"
+                    tools:text="RM 800.00" />
+
+                <!-- Spending within the budget scope -->
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsSpentLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Actual Spending"
+                    android:textColor="#475569"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsSpent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="RM ••••••"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="18sp"
+                    android:fontFamily="sans-serif-medium"
+                    tools:text="RM 620.00" />
+
+            </LinearLayout>
+
+            <!-- Historical category budgets -->
+            <LinearLayout
+                android:id="@+id/financeHistoryDetailsCategoriesCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_finance_card"
+                android:padding="16dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Category Budgets"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsCategoryStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="#475569"
+                    android:textSize="14sp"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    tools:text="2 near limit · 1 limit reached" />
+
+                <LinearLayout
+                    android:id="@+id/financeHistoryDetailsCategoriesList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+
+            </LinearLayout>
+
+            <!-- Historical spending summary -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_finance_card"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Spending Summary"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Average Daily Spending"
+                    android:textColor="#475569"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvFinanceHistoryDetailsDailyAverage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="RM ••••••"
+                    android:textColor="@color/finance_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    tools:text="RM 20.67" />
+
+                <!-- Category spending breakdown -->
+                <LinearLayout
+                    android:id="@+id/financeHistoryDetailsSpendingBreakdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Budgeted Category Spending"
+                        android:textColor="#475569"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvFinanceHistoryDetailsBudgetedSpending"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="RM ••••••"
+                        android:textColor="@color/finance_text_primary"
+                        android:textSize="18sp"
+                        android:fontFamily="sans-serif-medium"
+                        tools:text="RM 525.00" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Other Category Spending"
+                        android:textColor="#475569"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvFinanceHistoryDetailsOtherSpending"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="RM ••••••"
+                        android:textColor="@color/finance_text_primary"
+                        android:textSize="18sp"
+                        android:fontFamily="sans-serif-medium"
+                        tools:text="RM 95.00" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </ScrollView>
+
+</LinearLayout>
