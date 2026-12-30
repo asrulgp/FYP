@@ -1523,8 +1523,8 @@ public class BudgetRepository {
 
         List<BudgetPlan> overlappingBudgets = new ArrayList<>();
 
-        // Check all active and scheduled budget plans
-        for (BudgetPlan budgetPlan : getOpenBudgets()) {
+        // Check all active, scheduled and archived budget plans
+        for (BudgetPlan budgetPlan : getAllBudgets()) {
 
             // Exclude the budget currently being updated
             if (excludedBudgetId != null
@@ -1538,7 +1538,7 @@ public class BudgetRepository {
                     proposedStartDate,
                     proposedEndDate,
                     budgetPlan.getStartDate(),
-                    budgetPlan.getEndDate()
+                    budgetPlan.getEffectiveEndDate()
             );
 
             if (hasOverlap) {
